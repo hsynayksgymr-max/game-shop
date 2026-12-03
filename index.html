@@ -4550,8 +4550,14 @@
       }
       selectedAmount=document.getElementById("modalAmount").value;
       const amount=product.amounts.find(x=>x.value===selectedAmount);
-      document.getElementById("selectedVariantPrice").textContent=amount?formatToman(amount.price)+"  |  $"+Number(amount.usd||0).toFixed(6):"—";
-      document.getElementById("modalAddToCart").disabled=!!product.partialRegionLoad||!product.available||!amount||(choices.length>1&&!selectedRegion);
+      const canOrder=!!amount&&amount.available!==false&&product.available&&!product.partialRegionLoad;
+      document.getElementById("selectedVariantPrice").textContent=amount?(amount.available===false?"این بسته ناموجود است":formatToman(amount.price)+"  |  $"+Number(amount.usd||0).toFixed(6)):"—";
+      document.getElementById("modalAddToCart").disabled=!canOrder||(choices.length>1&&!selectedRegion);
+      if(amount&&amount.available===false){
+        const status=document.getElementById("modalLoadStatus");
+        status.textContent="این بسته در وریا ناموجود است؛ یک بستهٔ موجود را انتخاب کن.";
+        status.classList.add("stock-warning");status.classList.remove("stock-ok");
+      }
     }
     function handleModalRegionChange(){
       if(!currentProduct)return;
@@ -4562,14 +4568,11 @@
       const prices=currentProduct.amounts.map(x=>Number(x.price)||0).filter(Boolean);
       const min=prices.length?Math.min(...prices):0,max=prices.length?Math.max(...prices):0;
       document.getElementById("modalPrice").textContent=prices.length>1?min.toLocaleString("fa-IR")+" تا "+max.toLocaleString("fa-IR")+" تومان":prices.length?formatToman(min):"—";
+      const availableCount=countAvailableAmounts(currentProduct),totalCount=(currentProduct.amounts||[]).length;
       const av=document.getElementById("modalAvailability");
-      av.textContent=currentProduct.available?"موجود":"برای این رجین بسته‌ای قابل سفارش نیست";
-      av.style.color=currentProduct.available?"#42d99b":"#ff8585";
-      document.getElementById("modalLoadStatus").textContent=currentProduct.partialRegionLoad
-        ?"فهرست رجین‌ها کامل دریافت نشده؛ پنجره را ببند و دوباره باز کن تا نسخه‌های ناموفق دوباره بررسی شوند."
-        :currentProduct.available
-          ?"✓ "+currentProduct.amounts.length.toLocaleString("fa-IR")+" بسته برای "+choice.label+" آماده انتخاب است."
-          :"برای رجین انتخاب‌شده بستهٔ قابل سفارش وجود ندارد.";
+      av.textContent=currentProduct.partialRegionLoad?"وضعیت ناقص":totalCount===0?"بدون بسته":availableCount===0?"تمام بسته‌ها ناموجود":availableCount<totalCount?"بعضی بسته‌ها موجود":"موجود";
+      av.style.color=availableCount===0||currentProduct.partialRegionLoad?"#ff8585":"#42d99b";
+      updateStockNotice(document.getElementById("modalLoadStatus"),currentProduct,choice.label);
       updateSelectedVariant(currentProduct);
     }
 
@@ -4600,20 +4603,20 @@
         if(currentProduct!==product)return;
         const needsRegion=product.regionChoices.length>1;
         const prices=product.amounts.map(x=>Number(x.price)||0).filter(Boolean);
-        const min=prices.length?Math.min(...prices):0, max=prices.length?Math.max(...prices):0;
-        document.getElementById("modalPrice").textContent=needsRegion?"پس از انتخاب رجین":prices.length>1?`${min.toLocaleString("fa-IR")} تا ${max.toLocaleString("fa-IR")} تومان`:prices.length?formatToman(min):"—";
-        av.textContent=needsRegion?"منتظر انتخاب رجین":product.available?"موجود":"فعلاً بسته قابل قیمت‌گذاری ندارد";
-        av.style.color=needsRegion?"#e6a23c":product.available?"#42d99b":"#ff8585";
+        const min=prices.length?Math.min(...prices):0,max=prices.length?Math.max(...prices):0;
+        const availableCount=countAvailableAmounts(product),totalCount=(product.amounts||[]).length;
+        document.getElementById("modalPrice").textContent=needsRegion?"پس از انتخاب رجین":prices.length>1?min.toLocaleString("fa-IR")+" تا "+max.toLocaleString("fa-IR")+" تومان":prices.length?formatToman(min):"—";
+        av.textContent=needsRegion?"منتظر انتخاب رجین":totalCount===0?"بدون بسته":availableCount===0?"تمام بسته‌ها ناموجود":availableCount<totalCount?"بعضی بسته‌ها موجود":"موجود";
+        av.style.color=needsRegion?"#e6a23c":availableCount===0?"#ff8585":"#42d99b";
         populateOrderSelectors(product);
-        status.textContent=product.partialRegionLoad
-          ?"فهرست رجین‌ها کامل دریافت نشد؛ برای جلوگیری از سفارش با انتخاب ناقص، ثبت سفارش غیرفعال است. پنجره را ببند و دوباره باز کن تا نسخه‌های ناموفق مجدداً دریافت شوند."
-          :needsRegion
-            ?"ابتدا رجین اکانت را انتخاب کن تا فقط بسته‌ها و قیمت همان رجین نمایش داده شود."
-            :product.available
-              ?`✓ ${product.amounts.length.toLocaleString("fa-IR")} بسته آماده انتخاب است.`
-              :"در حال حاضر بسته قابل قیمت‌گذاری برای این محصول موجود نیست.";
-        addButton.disabled=!!product.partialRegionLoad||!product.available||!product.amounts.length||(product.regionChoices.length>1&&!selectedRegion);
-        addButton.textContent=product.partialRegionLoad?"فهرست رجین‌ها ناقص است":needsRegion?"ابتدا انتخاب رجین":product.available?"افزودن به سبد خرید":"فعلاً قابل سفارش نیست";
+        if(needsRegion){
+          status.textContent="ابتدا رجین اکانت را انتخاب کن تا موجودی و بسته‌های همان رجین نمایش داده شود.";
+          status.classList.remove("stock-warning","stock-ok");
+        }else updateStockNotice(status,product);
+        renderProducts();
+        const selectedAmountObj=product.amounts.find(x=>x.value===selectedAmount);
+        addButton.disabled=!!product.partialRegionLoad||!product.available||!selectedAmountObj||selectedAmountObj.available===false||(product.regionChoices.length>1&&!selectedRegion);
+        addButton.textContent=product.partialRegionLoad?"فهرست رجین‌ها ناقص است":!product.available?"تمام بسته‌ها ناموجودند":needsRegion?"ابتدا انتخاب رجین":"افزودن به سبد خرید";
       }catch(error){
         if(currentProduct!==product)return;
         status.textContent=`دریافت اطلاعات ناموفق بود: ${safeText(error.message)} — برای تلاش دوباره پنجره را ببند و دوباره باز کن.`;
