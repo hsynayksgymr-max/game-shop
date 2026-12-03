@@ -2170,6 +2170,32 @@
     @media(max-width:850px){.iz-advanced-search{grid-template-columns:1fr 1fr}.iz-advanced-search .iz-advanced-field:first-child{grid-column:1/-1}.iz-search-wrap{width:min(100%,320px)}.nav-actions #openLocalProfile{display:inline-flex;min-height:36px;padding-inline:10px;font-size:9px}}
     @media(max-width:560px){.iz-advanced-search{grid-template-columns:1fr 1fr}.iz-advanced-search button{width:100%;padding:0 8px}.iz-profile-modal{padding:20px 14px}.iz-profile-columns{grid-template-columns:1fr}.iz-profile-name{flex-wrap:wrap}.iz-profile-name button{min-height:38px}}
 
+    /* ORDER TRACKING */
+    .iz-tracking-section{min-height:65vh;background:radial-gradient(ellipse at 50% 10%,rgba(242,44,57,.08),transparent 48%),#090909}
+    .iz-tracking-panel{width:min(760px,100%);margin:0 auto;padding:clamp(18px,4vw,30px);border:1px solid rgba(242,44,57,.22);border-radius:18px;background:linear-gradient(145deg,#151516,#0d0d0e);box-shadow:0 25px 75px rgba(0,0,0,.35)}
+    .iz-tracking-form label{display:block;margin-bottom:9px;color:#eee;font-size:12px;font-weight:800}
+    .iz-tracking-input-row{display:flex;gap:10px}
+    .iz-tracking-input-row input{flex:1;min-width:0;height:49px;padding:0 14px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:#09090a;color:#fff;font:700 14px/1.4 Tahoma,sans-serif;letter-spacing:1px;text-align:left;outline:none}
+    .iz-tracking-input-row input:focus{border-color:rgba(242,44,57,.7);box-shadow:0 0 0 3px rgba(242,44,57,.08)}
+    .iz-tracking-form small{display:block;margin-top:9px;color:#777;font-size:10px}
+    .iz-track-feedback{min-height:20px;margin-top:16px;color:#999;font-size:11px;line-height:1.9}
+    .iz-track-feedback.error{color:#ff7580}
+    .iz-track-feedback.success{color:#42d99b}
+    .iz-track-result[hidden]{display:none!important}
+    .iz-track-result{margin-top:20px;padding:18px;border:1px solid rgba(255,255,255,.08);border-radius:13px;background:#101011}
+    .iz-track-result-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    .iz-track-result-head small,.iz-track-data small{display:block;color:#777;font-size:9px}
+    .iz-track-result-head strong{display:block;margin-top:4px;color:#fff;font:800 17px/1.5 Tahoma,sans-serif;letter-spacing:1px}
+    .iz-track-status{display:inline-flex;align-items:center;padding:7px 11px;border-radius:30px;font-size:10px;font-weight:800}
+    .iz-track-status.review{background:rgba(240,185,75,.12);color:#f0c66f;border:1px solid rgba(240,185,75,.22)}
+    .iz-track-status.approved{background:rgba(66,217,155,.1);color:#42d99b;border:1px solid rgba(66,217,155,.22)}
+    .iz-track-status.rejected{background:rgba(242,44,57,.1);color:#ff7882;border:1px solid rgba(242,44,57,.22)}
+    .iz-track-status-description{margin:13px 0 16px;color:#aaa;font-size:11px;line-height:2}
+    .iz-track-data{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .iz-track-data>div{padding:11px;border-radius:9px;background:#171718;border:1px solid rgba(255,255,255,.05);min-width:0}
+    .iz-track-data b{display:block;margin-top:4px;color:#eee;font-size:11px;overflow-wrap:anywhere}
+    @media(max-width:560px){.iz-tracking-input-row{flex-direction:column}.iz-tracking-input-row .btn{width:100%}.iz-track-data{grid-template-columns:1fr}.iz-track-result{padding:14px}}
+
   </style>
 </head>
 
@@ -2231,6 +2257,7 @@
         <ul class="nav-links" id="navLinks">
           <li><a href="#home" data-page-link="home" class="active">خانه</a></li>
           <li><a href="#products" data-page-link="products">شارژ بازی‌ها</a></li>
+          <li><a href="#track-order" data-page-link="tracking">پیگیری سفارش</a></li>
           <li><a href="#installments" data-page-link="installments">خرید ۴ قسطه</a></li>
           <li><a href="#about" data-page-link="info">درباره و پشتیبانی</a></li>
         </ul>
@@ -2434,6 +2461,54 @@
           <p>عبارت جستجو یا فیلتر انتخابی رو تغییر بده.</p>
         </div>
 
+      </div>
+    </section>
+
+    <!-- =========================================
+         ORDER TRACKING
+    ========================================== -->
+    <section class="section iz-tracking-section" id="track-order" data-page="tracking">
+      <div class="container">
+        <div class="section-heading reveal">
+          <div class="eyebrow">ORDER TRACKING</div>
+          <h2 class="section-title">پیگیری <span class="red-text">سفارش</span></h2>
+          <p class="section-description">کد پیگیری درج‌شده در رسید سفارش را وارد کن تا آخرین وضعیت ثبت‌شده در سامانه ITEMZONE را ببینی.</p>
+        </div>
+
+        <div class="iz-tracking-panel">
+          <form id="orderTrackForm" class="iz-tracking-form">
+            <label for="trackingCodeInput">کد پیگیری سفارش</label>
+            <div class="iz-tracking-input-row">
+              <input id="trackingCodeInput" name="code" type="text" dir="ltr"
+                placeholder="IZ-ABCD-1234" maxlength="12" autocomplete="off"
+                autocapitalize="characters" spellcheck="false" required
+                pattern="IZ-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}">
+              <button class="btn btn-primary" id="trackOrderBtn" type="submit">بررسی وضعیت</button>
+            </div>
+            <small>کد پیگیری بعد از ثبت موفق سفارش در رسید نمایش داده می‌شود.</small>
+          </form>
+
+          <div id="trackFeedback" class="iz-track-feedback" role="status" aria-live="polite"></div>
+
+          <article id="trackResult" class="iz-track-result" hidden>
+            <div class="iz-track-result-head">
+              <div>
+                <small>کد سفارش</small>
+                <strong id="trackResultCode" dir="ltr">—</strong>
+              </div>
+              <span id="trackStatusBadge" class="iz-track-status review">در انتظار بررسی</span>
+            </div>
+            <p id="trackStatusDescription" class="iz-track-status-description"></p>
+            <div class="iz-track-data">
+              <div><small>بازی</small><b id="trackGame">—</b></div>
+              <div><small>محصول</small><b id="trackProduct">—</b></div>
+              <div><small>بسته / مقدار</small><b id="trackCatalogue">—</b></div>
+              <div><small>مبلغ سفارش</small><b id="trackAmount">—</b></div>
+              <div><small>زمان ثبت</small><b id="trackCreated">—</b></div>
+              <div><small>آخرین به‌روزرسانی</small><b id="trackUpdated">—</b></div>
+            </div>
+          </article>
+        </div>
       </div>
     </section>
 
@@ -2749,7 +2824,7 @@
         <div>
           <h3 class="footer-title">ارتباط با ما</h3>
           <ul class="footer-links">
-            <li><a href="#support">ثبت و پیگیری سفارش</a></li>
+            <li><a href="#track-order" data-page-link="tracking">پیگیری سفارش</a></li>
             <li><a href="#donation" data-donation-link>♥ حمایت از ITEMZONE</a></li>
             <li><a href="#faq">سؤالات متداول</a></li>
           </ul>
@@ -2873,7 +2948,7 @@
         </label>
       </div>
 
-      <div class="checkout-warning">پس از ثبت، درخواست فعلاً فقط در همین مرورگر ذخیره می‌شود. برای نمایش سفارش‌ها در پنل اختصاصی مدیریت، باید ذخیره‌سازی امن سمت سرور راه‌اندازی شود.</div>
+      <div class="checkout-warning">با ثبت سفارش، اطلاعات آن به سامانه ITEMZONE ارسال می‌شود. کد پیگیری پس از ثبت موفق نمایش داده می‌شود و می‌توانی از بخش «پیگیری سفارش» وضعیت را بررسی کنی.</div>
       <div class="checkout-actions">
         <button class="btn btn-primary" id="prepareOrderBtn">ثبت سفارش</button>
         <button class="btn btn-outline" id="checkoutCopyBtn" type="button">کپی خلاصه سفارش</button>
@@ -2911,7 +2986,7 @@
       <div class="receipt-head"><div><div class="checkout-kicker">ORDER RECEIPT</div><div class="receipt-brand" id="receiptTitle">رسید <span>ITEMZONE</span></div></div><div class="receipt-code">کد سفارش<b id="receiptCode">IZ-00000</b></div></div>
       <div class="receipt-grid" id="receiptGrid"></div>
       <div class="receipt-total"><span>مبلغ نهایی</span><b id="receiptTotal">—</b></div>
-      <p class="receipt-note">این رسید محلی است و به‌تنهایی به معنی پرداخت یا تأیید تحویل سفارش نیست. برای نهایی شدن سفارش، وضعیت آن را از طریق سامانه پیگیری کن.</p>
+      <p class="receipt-note">این رسید تأیید ثبت درخواست است، نه تأیید پرداخت یا تحویل سفارش. برای دیدن آخرین وضعیت، کد بالا را در بخش «پیگیری سفارش» وارد کن.</p>
       <div class="receipt-actions"><button class="btn btn-primary" id="receiptCopyBtn" type="button">کپی اطلاعات رسید</button><button class="btn btn-outline" id="receiptHistoryBtn" type="button">مشاهده تاریخچه</button></div>
     </div>
   </div>
@@ -3257,8 +3332,8 @@
 
     function openCheckout(){
       if(!cartItem)return;
-      currentOrderCode=makeOrderCode();
-      document.getElementById("checkoutOrderCode").textContent=currentOrderCode;
+      currentOrderCode=null;
+      document.getElementById("checkoutOrderCode").textContent="پس از ثبت سفارش";
       document.getElementById("playerIdInput").value="";
       document.getElementById("playerNameInput").value="";
       document.getElementById("customerPhoneInput").value="";
@@ -3341,7 +3416,7 @@
       const message=[
         `🎮 سفارش جدید ${CONFIG.siteName}`,
         ``,
-        `🧾 کد سفارش: ${currentOrderCode}`,
+        currentOrderCode?`🧾 کد سفارش: ${currentOrderCode}`:`🧾 کد سفارش: پس از ثبت موفق صادر می‌شود`,
         `📱 شماره موبایل مشتری: ${phone}`,
         `🎯 محصول/بازی: ${cartItem.product.game}`,
         `📦 محصول: ${cartItem.product.name}`,
@@ -3360,61 +3435,207 @@
       return message;
     }
 
+    let orderSubmissionInProgress=false;
+
     async function prepareOrder(){
-      const message=buildOrderMessage();
-      if(!message)return;
+      if(orderSubmissionInProgress)return;
+
+      // Validate required customer/player information before sending anything.
+      const validationMessage=buildOrderMessage();
+      if(!validationMessage)return;
+
+      const button=document.getElementById("prepareOrderBtn");
+      const originalButtonText=button.textContent;
+      orderSubmissionInProgress=true;
+      button.disabled=true;
+      button.textContent="در حال ثبت سفارش...";
 
       try{
-        await navigator.clipboard.writeText(message);
-      }catch(_){
-        const ta=document.createElement("textarea");
-        ta.value=message;ta.style.position="fixed";ta.style.opacity="0";
-        document.body.appendChild(ta);ta.select();
-        try{document.execCommand("copy");}catch(__){}
-        ta.remove();
+        const playerFields=readPlayerFields();
+        const phone=document.getElementById("customerPhoneInput").value.trim().replace(/[\\s()-]/g,"");
+        const customerName=document.getElementById("playerNameInput").value.trim();
+        const note=document.getElementById("orderNoteInput").value.trim();
+
+        const playerData={
+          fields:playerFields.filter(f=>f.value).map(f=>({
+            key:f.key,label:f.label,value:f.value
+          })),
+          region:cartItem.product.requiresServer?{
+            key:cartItem.region.key,label:cartItem.region.label,value:cartItem.region.value
+          }:null,
+          nickname:customerName||null,
+          note:note||null
+        };
+
+        const response=await fetch(`${CONFIG.apiBase}/orders`,{
+          method:"POST",
+          headers:{"Content-Type":"application/json","Accept":"application/json"},
+          body:JSON.stringify({
+            customer_name:customerName||"مشتری ITEMZONE",
+            phone,
+            game_code:String(cartItem.product.code||cartItem.product.id),
+            game_name:String(cartItem.product.game||cartItem.product.name),
+            product_name:String(cartItem.product.name),
+            catalogue_name:String(cartItem.amount.label||cartItem.amount.value),
+            player_data:playerData,
+            amount_toman:getFinalTotal(),
+            amount_usd:cartItem.amount.usd==null?null:String(cartItem.amount.usd)
+          })
+        });
+
+        let payload={};
+        try{payload=await response.json();}catch(_){}
+        if(!response.ok||payload.success!==true||!payload.order?.order_code){
+          throw new Error(payload.message||"ثبت سفارش در سرور انجام نشد. دوباره تلاش کن.");
+        }
+
+        // Use the actual server-generated tracking code, never a browser-only code.
+        currentOrderCode=payload.order.order_code;
+        document.getElementById("checkoutOrderCode").textContent=currentOrderCode;
+
+        const message=buildOrderMessage();
+        if(!message)throw new Error("سفارش ثبت شد، اما ساخت خلاصه سفارش ناموفق بود. کد پیگیری: "+currentOrderCode);
+
+        try{
+          await navigator.clipboard.writeText(message);
+        }catch(_){
+          const ta=document.createElement("textarea");
+          ta.value=message;ta.style.position="fixed";ta.style.opacity="0";
+          document.body.appendChild(ta);ta.select();
+          try{document.execCommand("copy");}catch(__){}
+          ta.remove();
+        }
+
+        const orderRecord={
+          code:currentOrderCode,
+          status:payload.order.status||"review",
+          createdAt:new Date().toISOString(),
+          productId:cartItem.product.id,
+          game:cartItem.product.game,
+          productName:cartItem.product.name,
+          amount:cartItem.amount.value,
+          amountLabel:cartItem.amount.label,
+          regionKey:cartItem.region.key,
+          regionLabel:cartItem.region.label,
+          uid:playerFields.find(f=>f.value)?.value||"",
+          playerFields,
+          name:customerName,
+          phone,
+          note,
+          basePrice:Number(cartItem.amount.price||0),
+          usdPrice:cartItem.amount.usd||null,
+          discountCode:currentDiscount?.code||"",
+          discountLabel:currentDiscount?.label||"",
+          discountAmount:getDiscountAmount(),
+          finalPrice:getFinalTotal()
+        };
+
+        try{
+          const history=JSON.parse(localStorage.getItem(STORAGE_KEYS.orders)||"[]");
+          history.unshift(orderRecord);
+          localStorage.setItem(STORAGE_KEYS.orders,JSON.stringify(history.slice(0,20)));
+        }catch(_){}
+
+        renderLocalProfile();
+        lastReceipt=orderRecord;
+
+        const receiptNote=document.querySelector(".receipt-note");
+        if(receiptNote){
+          receiptNote.textContent="سفارش با موفقیت در سامانه ITEMZONE ثبت شد و در انتظار بررسی ادمین است. برای مشاهده وضعیت، کد پیگیری را در بخش «پیگیری سفارش» وارد کن.";
+        }
+
+        closeCheckout();
+        closeCart();
+        cartItem=null;
+        saveCart();
+        renderCart();
+        renderReceipt(orderRecord);
+        openReceipt();
+
+      }catch(error){
+        document.getElementById("checkoutNote").textContent=
+          "ثبت سفارش انجام نشد: "+String(error.message||"خطای ناشناخته")+" — سفارش ثبت نشده؛ دوباره تلاش کن.";
+      }finally{
+        orderSubmissionInProgress=false;
+        button.disabled=false;
+        button.textContent=originalButtonText;
       }
-
-      const orderRecord={
-        code:currentOrderCode,
-        createdAt:new Date().toISOString(),
-        productId:cartItem.product.id,
-        game:cartItem.product.game,
-        productName:cartItem.product.name,
-        amount:cartItem.amount.value,
-        amountLabel:cartItem.amount.label,
-        regionKey:cartItem.region.key,
-        regionLabel:cartItem.region.label,
-        uid:readPlayerFields().find(f=>f.value)?.value||"",
-        playerFields:readPlayerFields(),
-        name:document.getElementById("playerNameInput").value.trim(),
-        phone:document.getElementById("customerPhoneInput").value.trim(),
-        note:document.getElementById("orderNoteInput").value.trim(),
-        basePrice:Number(cartItem.amount.price||0),
-        usdPrice:cartItem.amount.usd||null,
-        discountCode:currentDiscount?.code||"",
-        discountLabel:currentDiscount?.label||"",
-        discountAmount:getDiscountAmount(),
-        finalPrice:getFinalTotal()
-      };
-      try{
-        const history=JSON.parse(localStorage.getItem(STORAGE_KEYS.orders)||"[]");
-        history.unshift(orderRecord);
-        localStorage.setItem(STORAGE_KEYS.orders,JSON.stringify(history.slice(0,20)));
-      }catch(_){}
-      renderLocalProfile();
-
-      lastReceipt=orderRecord;
-      closeCheckout();
-      closeCart();
-      cartItem=null;
-      saveCart();
-      renderCart();
-      renderReceipt(orderRecord);
-      openReceipt();
-      document.getElementById("checkoutNote").textContent="درخواست روی این دستگاه ثبت شد. هنوز به سرور مرکزی یا پنل مدیریت ارسال نشده است.";
     }
 
     function formatDateTime(iso){try{return new Date(iso).toLocaleString("fa-IR",{dateStyle:"short",timeStyle:"short"});}catch(_){return iso||"—";}}
+
+    async function lookupOrderStatus(event){
+      event.preventDefault();
+
+      const input=document.getElementById("trackingCodeInput");
+      const button=document.getElementById("trackOrderBtn");
+      const feedback=document.getElementById("trackFeedback");
+      const result=document.getElementById("trackResult");
+      const code=input.value.trim().toUpperCase().replace(/\\s+/g,"");
+
+      result.hidden=true;
+      feedback.className="iz-track-feedback";
+      feedback.textContent="";
+
+      if(!/^IZ-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)){
+        feedback.classList.add("error");
+        feedback.textContent="فرمت کد پیگیری درست نیست. نمونه: IZ-ABCD-1234";
+        input.focus();
+        return;
+      }
+
+      button.disabled=true;
+      button.textContent="در حال بررسی...";
+      feedback.textContent="در حال دریافت آخرین وضعیت سفارش...";
+
+      try{
+        const response=await fetch(`${CONFIG.apiBase}/orders/track?code=${encodeURIComponent(code)}`,{
+          method:"GET",
+          headers:{Accept:"application/json"},
+          cache:"no-store"
+        });
+
+        let payload={};
+        try{payload=await response.json();}catch(_){}
+
+        if(!response.ok||payload.success!==true||!payload.order){
+          const message=payload.message==="Order not found"
+            ?"سفارشی با این کد پیدا نشد. کد را از روی رسید بررسی کن."
+            :(payload.message||"دریافت وضعیت سفارش ناموفق بود.");
+          throw new Error(message);
+        }
+
+        const order=payload.order;
+        const states={
+          review:{label:"منتظر تأیید ادمین",description:"سفارش در سامانه ثبت شده و در انتظار بررسی ادمین است."},
+          approved:{label:"تأیید شده",description:"سفارش توسط ادمین تأیید شده است."},
+          rejected:{label:"لغو شده",description:"این سفارش توسط ادمین لغو شده است."}
+        };
+        const state=states[order.status]||{label:"وضعیت نامشخص",description:"وضعیت سفارش دریافت شد، اما در دسته‌بندی شناخته‌شده‌ای نیست."};
+
+        document.getElementById("trackResultCode").textContent=order.order_code||code;
+        const badge=document.getElementById("trackStatusBadge");
+        badge.className="iz-track-status "+(states[order.status]?order.status:"review");
+        badge.textContent=state.label;
+        document.getElementById("trackStatusDescription").textContent=state.description;
+        document.getElementById("trackGame").textContent=order.game_name||"—";
+        document.getElementById("trackProduct").textContent=order.product_name||"—";
+        document.getElementById("trackCatalogue").textContent=order.catalogue_name||"—";
+        document.getElementById("trackAmount").textContent=formatToman(order.amount_toman);
+        document.getElementById("trackCreated").textContent=formatDateTime(order.created_at);
+        document.getElementById("trackUpdated").textContent=formatDateTime(order.updated_at);
+
+        result.hidden=false;
+        feedback.classList.add("success");
+        feedback.textContent="وضعیت سفارش با موفقیت دریافت شد.";
+      }catch(error){
+        feedback.classList.add("error");
+        feedback.textContent=String(error.message||"ارتباط با سامانه برقرار نشد.");
+      }finally{
+        button.disabled=false;
+        button.textContent="بررسی وضعیت";
+      }
+    }
 
     function renderReceipt(order){
       if(!order)return;
@@ -4041,6 +4262,7 @@
     document.getElementById("cartClear").addEventListener("click",()=>{cartItem=null;renderCart();});
     document.getElementById("checkoutClose").addEventListener("click",closeCheckout);
     document.getElementById("prepareOrderBtn").addEventListener("click",prepareOrder);
+    document.getElementById("orderTrackForm").addEventListener("submit",lookupOrderStatus);
     document.getElementById("checkoutCopyBtn").addEventListener("click",copyCheckoutSummary);
     document.getElementById("checkoutOverlay").addEventListener("click",event=>{
       if(event.target.id==="checkoutOverlay")closeCheckout();
@@ -4252,7 +4474,7 @@
       const menuToggle = document.getElementById("menuToggle");
       if (menuToggle) menuToggle.setAttribute("aria-expanded", "false");
       if (updateHash) {
-        const pageTargets = { home: "home", products: "products", installments: "installments", info: "about" };
+        const pageTargets = { home: "home", products: "products", tracking: "track-order", installments: "installments", info: "about" };
         history.replaceState(null, "", "#" + pageTargets[page]);
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
