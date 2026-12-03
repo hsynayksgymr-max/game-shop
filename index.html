@@ -3684,6 +3684,7 @@
             game_name:String(cartItem.product.game||cartItem.product.name),
             product_name:String(cartItem.product.name),
             catalogue_name:String(cartItem.amount.label||cartItem.amount.value),
+            catalogue_id:String(cartItem.amount.raw?.catalogue_id??cartItem.amount.raw?.id??cartItem.amount.value??""),
             player_data:playerData,
             amount_toman:getFinalTotal(),
             amount_usd:cartItem.amount.usd==null?null:String(cartItem.amount.usd),
