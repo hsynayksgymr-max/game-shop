@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مدیریت سفارشات | ITEMZONE</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
+:root{color-scheme:dark;--bg:#090a0e;--panel:#12141b;--panel2:#191c25;--line:#292d39;--text:#f4f5f8;--muted:#9ca3b2;--red:#ed3348;--green:#27c985;--yellow:#f0b94b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#35121b 0,transparent 38%),var(--bg);color:var(--text);font-family:Vazirmatn,Tahoma,sans-serif;min-height:100vh}
+button,input,textarea{font:inherit}button{cursor:pointer}
+.wrap{width:min(1100px,calc(100% - 28px));margin:34px auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
+.brand{font-size:23px;font-weight:800;letter-spacing:.5px}.brand span{color:var(--red)}.sub{font-size:12px;color:var(--muted);margin-top:3px}
+.panel{background:linear-gradient(145deg,#151821,#101219);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 18px 60px #0005}
+.login{max-width:420px;margin:12vh auto}.login h1{font-size:20px;margin:0 0 8px}.login p{color:var(--muted);font-size:13px;margin:0 0 20px}
+input,textarea{width:100%;background:#0b0d12;border:1px solid var(--line);border-radius:11px;padding:12px 14px;color:var(--text);outline:none}
+input:focus,textarea:focus{border-color:var(--red)}
+.btn{border:0;border-radius:10px;padding:10px 16px;font-weight:700;background:var(--red);color:white}.btn:disabled{opacity:.5;cursor:wait}
+.btn.secondary{background:#252936;color:#e7e9ef}.btn.green{background:#147b55}.btn.redline{background:#35151c;color:#ff9aa5;border:1px solid #6c2632}
+.login .btn{width:100%;margin-top:12px}
+.hidden{display:none!important}
+.tabs{display:flex;gap:9px;flex-wrap:wrap;margin:20px 0}
+.tab{background:#141720;border:1px solid var(--line);border-radius:12px;padding:11px 15px;color:#c7cad3;font-weight:700}
+.tab.active{background:#35151c;border-color:#a82a3b;color:#fff}
+.count{display:inline-flex;min-width:23px;height:22px;align-items:center;justify-content:center;background:#282d39;border-radius:20px;margin-right:7px;padding:0 6px;font-size:12px}
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:15px}.toolbar input{flex:1}
+.orders{display:grid;gap:12px}
+.order{border:1px solid var(--line);border-radius:14px;background:#11141b;padding:16px}
+.orderhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.code{font-weight:800;color:#fff;direction:ltr;unicode-bidi:embed}.meta{font-size:12px;color:var(--muted);margin-top:5px}
+.status{font-size:11px;padding:5px 9px;border-radius:20px;background:#282d39;color:#ddd}.status.review{background:#493719;color:#ffd47d}.status.approved{background:#123e30;color:#7af0bd}.status.rejected{background:#451d25;color:#ff9ba7}
+.summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0;color:#cdd1dc;font-size:13px}.summary b{color:#fff}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{font-size:12px;padding:8px 12px}
+.details{border-top:1px solid var(--line);margin-top:13px;padding-top:12px;display:none;font-size:13px;line-height:2;color:#cbd0db;overflow-wrap:anywhere}.details.open{display:block}.details pre{white-space:pre-wrap;direction:rtl;background:#0b0d12;padding:10px;border-radius:9px;color:#cbd0db;font:12px/1.8 Vazirmatn,Tahoma,sans-serif}
+.note{margin-top:12px}.note textarea{min-height:65px;resize:vertical}
+.empty,.message{padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px}
+.error{color:#ff9ba7;font-size:13px;margin-top:10px}.foot{color:#747b8a;font-size:11px;text-align:center;margin-top:18px}
+@media(max-width:600px){.wrap{margin:18px auto}.panel{padding:15px}.summary{grid-template-columns:1fr}.toolbar{flex-wrap:wrap}.toolbar input{flex-basis:100%}.top{align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div><div class="brand">ITEM<span>ZONE</span></div><div class="sub">مدیریت سفارشات</div></div><button id="logout" class="btn secondary hidden">خروج</button></div>
+
+  <section id="loginBox" class="panel login">
+    <h1>ورود ادمین</h1><p>برای مشاهده و مدیریت سفارش‌ها، رمز عبور ادمین را وارد کن.</p>
+    <input id="password" type="password" placeholder="رمز عبور ادمین" autocomplete="current-password">
+    <button id="loginBtn" class="btn">ورود به پنل</button><div id="loginError" class="error"></div>
+  </section>
+
+  <main id="app" class="hidden">
+    <nav class="tabs" aria-label="بخش‌های سفارشات">
+      <button class="tab active" data-status="review">منتظر تأیید ادمین <span class="count" id="count-review">0</span></button>
+      <button class="tab" data-status="approved">تأییدشده <span class="count" id="count-approved">0</span></button>
+      <button class="tab" data-status="rejected">لغوشده <span class="count" id="count-rejected">0</span></button>
+    </nav>
+    <div class="toolbar"><input id="search" placeholder="جست‌وجو در سفارش‌های دریافت‌شده..."><button id="refresh" class="btn secondary">به‌روزرسانی</button></div>
+    <div id="orders" class="orders"><div class="message">در حال دریافت سفارش‌ها...</div></div>
+  </main>
+  <div class="foot">ITEMZONE · پنل مدیریت سفارشات</div>
+</div>
+<script>
+(() => {
+  const API = 'https://nexa-game-api.hsynayksgymr.workers.dev/api';
+  const $ = id => document.getElementById(id);
+  let token = sessionStorage.getItem('itemzone_admin_token') || '';
+  let currentStatus = 'review';
+  let allOrders = [];
+  const labels = {review:'منتظر تأیید ادمین', approved:'تأییدشده', rejected:'لغوشده'};
+  const money = n => Number(n || 0).toLocaleString('fa-IR') + ' تومان';
+  const safe = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function showApp(){
+    $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden'); $('logout').classList.remove('hidden');
+    loadOrders();
+  }
+  function showLogin(){
+    $('app').classList.add('hidden'); $('loginBox').classList.remove('hidden'); $('logout').classList.add('hidden');
+  }
+  async function request(path, options={}) {
+    const res = await fetch(API + path, {
+      ...options,
+      headers:{'Content-Type':'application/json', ...(token ? {Authorization:'Bearer '+token}:{}), ...(options.headers||{})}
+    });
+    let data={}; try{data=await res.json()}catch{}
+    if(res.status===401){logout();throw new Error(data.error || 'نشست ادمین منقضی شده؛ دوباره وارد شو.')}
+    if(!res.ok || data.success===false) throw new Error(data.error || 'ارتباط با سرور ناموفق بود.');
+    return data;
+  }
+  async function login(){
+    const password=$('password').value;
+    if(!password){$('loginError').textContent='رمز عبور را وارد کن.';return}
+    $('loginBtn').disabled=true;$('loginError').textContent='';
+    try{
+      const data=await request('/admin/login',{method:'POST',body:JSON.stringify({password})});
+      token=data.token;sessionStorage.setItem('itemzone_admin_token',token);$('password').value='';showApp();
+    }catch(e){$('loginError').textContent=e.message}
+    finally{$('loginBtn').disabled=false}
+  }
+  function logout(){
+    token='';sessionStorage.removeItem('itemzone_admin_token');allOrders=[];showLogin();
+  }
+  async function loadOrders(){
+    $('orders').innerHTML='<div class="message">در حال دریافت سفارش‌ها...</div>';
+    try{
+      const statuses=['review','approved','rejected'];
+      const results=await Promise.all(statuses.map(s=>request('/admin/orders?status='+s)));
+      const grouped={};
+      statuses.forEach((s,i)=>grouped[s]=results[i].orders||[]);
+      statuses.forEach(s=>{$('count-'+s).textContent=grouped[s].length.toLocaleString('fa-IR')});
+      allOrders=grouped[currentStatus];render();
+    }catch(e){$('orders').innerHTML='<div class="message">'+safe(e.message)+'</div>'}
+  }
+  function render(){
+    const q=$('search').value.trim().toLowerCase();
+    const filtered=allOrders.filter(o=>[o.order_code,o.customer_name,o.phone,o.game_name,o.product_name,o.catalogue_name].join(' ').toLowerCase().includes(q));
+    if(!filtered.length){$('orders').innerHTML='<div class="empty">در این بخش سفارشی وجود ندارد.</div>';return}
+    $('orders').innerHTML=filtered.map((o,i)=>{
+      let player='';try{player=typeof o.player_data==='string'?JSON.stringify(JSON.parse(o.player_data),null,2):JSON.stringify(o.player_data,null,2)}catch{player=String(o.player_data||'—')}
+      return `<article class="order">
+        <div class="orderhead"><div><div class="code">${safe(o.order_code)}</div><div class="meta">${safe(o.created_at||'')}</div></div><span class="status ${safe(o.status)}">${labels[o.status]||safe(o.status)}</span></div>
+        <div class="summary">
+          <div>نام مشتری: <b>${safe(o.customer_name)}</b></div><div>شماره تماس: <b dir="ltr">${safe(o.phone)}</b></div>
+          <div>بازی: <b>${safe(o.game_name)}</b></div><div>محصول: <b>${safe(o.product_name)}</b></div>
+          <div>مبلغ: <b>${money(o.amount_toman)}</b></div><div>کاتالوگ: <b>${safe(o.catalogue_name||'—')}</b></div>
+        </div>
+        <div class="actions">
+          <button class="btn secondary" data-detail="${i}">جزئیات سفارش</button>
+          ${currentStatus!=='approved'?'<button class="btn green" data-action="approved" data-code="'+safe(o.order_code)+'">تأیید سفارش</button>':''}
+          ${currentStatus!=='rejected'?'<button class="btn redline" data-action="rejected" data-code="'+safe(o.order_code)+'">لغو سفارش</button>':''}
+          ${currentStatus!=='review'?'<button class="btn secondary" data-action="review" data-code="'+safe(o.order_code)+'">بازگشت به انتظار تأیید</button>':''}
+        </div>
+        <div class="details" id="detail-${i}">
+          <div>شناسه سفارش: <b dir="ltr">${safe(o.order_code)}</b></div>
+          <div>مبلغ دلاری: ${safe(o.amount_usd||'—')}</div>
+          <div>اطلاعات بازیکن / سفارش:</div><pre>${safe(player||'—')}</pre>
+          <div>یادداشت ادمین: ${safe(o.admin_note||'—')}</div>
+          <div class="note"><textarea id="note-${i}" placeholder="یادداشت ادمین (اختیاری)">${safe(o.admin_note||'')}</textarea></div>
+        </div>
+      </article>`;
+    }).join('');
+    $('orders').querySelectorAll('[data-detail]').forEach(b=>b.addEventListener('click',()=>{$('detail-'+b.dataset.detail).classList.toggle('open')}));
+    $('orders').querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>changeStatus(b.dataset.code,b.dataset.action)));
+  }
+  async function changeStatus(code,status){
+    const card=[...$('orders').querySelectorAll('.order')].find(el=>el.querySelector('.code')?.textContent===code);
+    const note=card?.querySelector('textarea')?.value || '';
+    const prompts={approved:'این سفارش تأیید شود؟',rejected:'این سفارش لغو شود؟',review:'وضعیت سفارش به منتظر تأیید برگردد؟'};
+    if(!confirm(prompts[status]))return;
+    try{
+      await request('/admin/orders/'+encodeURIComponent(code),{method:'PATCH',body:JSON.stringify({status,admin_note:note})});
+      await loadOrders();
+    }catch(e){alert(e.message)}
+  }
+  $('loginBtn').addEventListener('click',login);
+  $('password').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
+  $('logout').addEventListener('click',logout);
+  $('refresh').addEventListener('click',loadOrders);
+  $('search').addEventListener('input',render);
+  document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+    currentStatus=b.dataset.status;
+    document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
+    loadOrders();
+  }));
+  if(token)showApp();else showLogin();
+})();
+</script>
+</body>
+</html>
