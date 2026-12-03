@@ -116,13 +116,26 @@ input:focus,textarea:focus{border-color:var(--red)}
     const filtered=allOrders.filter(o=>[o.order_code,o.customer_name,o.phone,o.game_name,o.product_name,o.catalogue_name].join(' ').toLowerCase().includes(q));
     if(!filtered.length){$('orders').innerHTML='<div class="empty">در این بخش سفارشی وجود ندارد.</div>';return}
     $('orders').innerHTML=filtered.map((o,i)=>{
-      let player='';try{player=typeof o.player_data==='string'?JSON.stringify(JSON.parse(o.player_data),null,2):JSON.stringify(o.player_data,null,2)}catch{player=String(o.player_data||'—')}
+      let parsedPlayer={};try{parsedPlayer=typeof o.player_data==='string'?JSON.parse(o.player_data||'{}'):(o.player_data||{})}catch{parsedPlayer={raw:o.player_data||'—'}}
+      const player=JSON.stringify(parsedPlayer,null,2);
+      const payment=parsedPlayer.payment||{};
+      const playerFields=Array.isArray(parsedPlayer.fields)?parsedPlayer.fields:[];
+      const paymentRows=payment.method==='crypto'
+        ? [['روش پرداخت',payment.method_label||'رمزارز'],['ارز',payment.currency_label||payment.currency],['شبکه',payment.network],['آدرس کیف پول',payment.address],['حداقل واریز',payment.minimum],['تعداد تأیید شبکه',payment.confirmations],['زمان تقریبی',payment.eta],['مبلغ سفارش',money(payment.amount_toman)],['نکته پرداخت',payment.amount_note]]
+        : payment.method
+          ? [['روش پرداخت',payment.method_label],['بانک',payment.bank],['نام صاحب حساب',payment.account_holder],['شماره کارت',payment.card_number],['شماره شبا',payment.iban],['مبلغ قابل پرداخت',money(payment.amount_toman)]]
+          : [];
+      const paymentHtml=paymentRows.filter(x=>x[1]).map(x=>'<div>'+safe(x[0])+': <b>'+safe(x[1])+'</b></div>').join('');
+      const playerHtml=playerFields.filter(x=>x.value).map(x=>'<div>شناسه / فیلد بازیکن — '+safe(x.label||x.key)+': <b dir="ltr">'+safe(x.value)+'</b></div>').join('');
+      const legal=parsedPlayer.legal_acceptance||{};
       return `<article class="order">
         <div class="orderhead"><div><div class="code">${safe(o.order_code)}</div><div class="meta">${safe(o.created_at||'')}</div></div><span class="status ${safe(o.status)}">${labels[o.status]||safe(o.status)}</span></div>
         <div class="summary">
           <div>نام مشتری: <b>${safe(o.customer_name)}</b></div><div>شماره تماس: <b dir="ltr">${safe(o.phone)}</b></div>
           <div>بازی: <b>${safe(o.game_name)}</b></div><div>محصول: <b>${safe(o.product_name)}</b></div>
           <div>مبلغ: <b>${money(o.amount_toman)}</b></div><div>کاتالوگ: <b>${safe(o.catalogue_name||'—')}</b></div>
+          ${paymentHtml?'<div class="full"><b>اطلاعات پرداخت انتخاب‌شده</b></div>'+paymentHtml:''}
+          ${playerHtml?'<div class="full"><b>شناسه‌ها و اطلاعات واردشده</b></div>'+playerHtml:''}
         </div>
         <div class="actions">
           <button class="btn secondary" data-detail="${i}">جزئیات سفارش</button>
@@ -133,7 +146,10 @@ input:focus,textarea:focus{border-color:var(--red)}
         <div class="details" id="detail-${i}">
           <div>شناسه سفارش: <b dir="ltr">${safe(o.order_code)}</b></div>
           <div>مبلغ دلاری: ${safe(o.amount_usd||'—')}</div>
-          <div>اطلاعات بازیکن / سفارش:</div><pre>${safe(player||'—')}</pre>
+          <div><b>روش پرداخت انتخاب‌شده:</b> ${safe(payment.method_label||'ثبت نشده')}</div>
+          ${paymentHtml?'<div class="details-payment">'+paymentHtml+'</div>':''}
+          <div><b>وضعیت تأیید قوانین:</b> ${legal.accepted_at?'تأیید شده در '+safe(legal.accepted_at):'اطلاعاتی ثبت نشده'}</div>
+          <div>اطلاعات کامل بازیکن / سفارش:</div><pre>${safe(player||'—')}</pre>
           <div>یادداشت ادمین: ${safe(o.admin_note||'—')}</div>
           <div class="note"><textarea id="note-${i}" placeholder="یادداشت ادمین (اختیاری)">${safe(o.admin_note||'')}</textarea></div>
         </div>
