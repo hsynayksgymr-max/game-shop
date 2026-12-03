@@ -134,7 +134,9 @@ input:focus,textarea:focus{border-color:var(--red)}
       const pricingHtml=trustedPricing.final_toman!==undefined
         ? '<div class="full"><b>محاسبه قیمت در Worker</b></div><div>قیمت پایه: <b>'+money(trustedPricing.base_toman)+'</b></div><div>سود: <b>'+money(trustedPricing.profit_toman)+'</b></div><div>کد تخفیف: <b>'+safe(trustedPricing.discount_code||'بدون تخفیف')+'</b></div><div>مبلغ تخفیف: <b>'+money(trustedPricing.discount_toman)+'</b></div><div>مبلغ نهایی معتبر: <b style="color:#7af0bd">'+money(trustedPricing.final_toman)+'</b></div>'
         : '';
-      const validationHtml=playerValidation.verified
+      const validationHtml=playerValidation.not_required
+        ? '<div class="full"><b>نوع محصول: ووچر</b><div>طبق اطلاعات کاتالوگ وریا، این محصول به Player ID، اعتبارسنجی بازیکن یا انتخاب سرور نیاز ندارد.</div></div>'
+        : playerValidation.verified
         ? '<div class="full"><b>تأیید شناسه بازیکن</b><div>وضعیت: <b style="color:#35c98a">تأییدشده توسط وریا</b></div><div>شناسه: <b dir="ltr">'+safe(playerValidation.player_id||'—')+'</b></div><div>نام داخل بازی: <b>'+safe(playerValidation.player_name||'در پاسخ وریا برنگشته')+'</b></div><div>رجین: <b>'+safe(playerValidation.region_label||selectedRegion.label||'ثبت نشده')+'</b></div><div>کد بازی وریا: <b dir="ltr">'+safe(playerValidation.game_code||selectedRegion.game_code||o.game_code||'—')+'</b></div><div>منبع بررسی: <b>'+safe(playerValidation.source||'—')+'</b></div><div>زمان بررسی: '+safe(playerValidation.checked_at||'—')+'</div></div>'
         : '';
       return `<article class="order">
