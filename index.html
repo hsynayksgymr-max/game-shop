@@ -2222,6 +2222,7 @@
 </head>
 
 <body>
+  <div id="izMaintenanceScreen" hidden style="position:fixed;inset:0;z-index:100000;background:#080808;align-items:center;justify-content:center;padding:24px;text-align:center"><div style="max-width:560px;border:1px solid rgba(242,44,57,.4);border-radius:22px;padding:36px 26px;background:linear-gradient(145deg,#171719,#090909);box-shadow:0 20px 80px #000"><div style="font-size:42px;color:#f22c39">⚙</div><h1 style="font-size:25px;margin:12px 0;color:#fff">در حال بروزرسانی ITEMZONE</h1><p id="izMaintenanceMessage" style="color:#c7c7c7;line-height:2">سایت در حال بروزرسانی است. لطفاً ساعاتی دیگر مجدداً امتحان کنید.</p></div></div>
 
   <div class="iz-market-ticker" aria-label="تابلوی قیمت لحظه‌ای بازار">
     <div class="iz-market-ticker-inner">
@@ -2279,6 +2280,7 @@
         <ul class="nav-links" id="navLinks">
           <li><a href="#home" data-page-link="home" class="active">خانه</a></li>
           <li><a href="#products" data-page-link="products">شارژ بازی‌ها</a></li>
+          <li><a href="#active-discounts" data-page-link="discounts">تخفیف‌های فعال</a></li>
           <li><a href="#track-order" data-page-link="tracking">پیگیری سفارش</a></li>
           <li><a href="#installments" data-page-link="installments">خرید ۴ قسطه</a></li>
           <li><a href="#about" data-page-link="info">درباره و پشتیبانی</a></li>
@@ -2483,6 +2485,13 @@
           <p>عبارت جستجو یا فیلتر انتخابی رو تغییر بده.</p>
         </div>
 
+      </div>
+    </section>
+
+    <section class="section" id="active-discounts" data-page="discounts" style="background:#0b0b0c">
+      <div class="container">
+        <div class="section-heading reveal"><div class="eyebrow">ITEMZONE OFFERS</div><h2 class="section-title">کدهای تخفیف <span class="red-text">فعال</span></h2><p class="section-description">کدهای معتبر را ببین و هنگام ثبت سفارش در بخش کد تخفیف وارد کن.</p></div>
+        <div id="publicDiscountList" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px"><div class="iz-catalogue-loading"><strong>در حال دریافت تخفیف‌ها…</strong></div></div>
       </div>
     </section>
 
@@ -5632,6 +5641,28 @@
       new Date().getFullYear();
 
     renderProducts();
+
+
+    function izEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+    async function loadPublicDiscounts(){
+      const host=document.getElementById('publicDiscountList');if(!host)return;
+      try{
+        const response=await fetch(CONFIG.apiBase+'/discounts/active',{cache:'no-store'});
+        const data=await response.json();if(!response.ok||data.success===false)throw new Error(data.message||'دریافت تخفیف‌ها ناموفق بود.');
+        const rows=data.discounts||[];
+        if(!rows.length){host.innerHTML='<div class="iz-catalogue-error"><strong>فعلاً کد تخفیف فعالی نداریم</strong><p>برای اطلاع از پیشنهادهای جدید بعداً دوباره سر بزن.</p></div>';return;}
+        host.innerHTML=rows.map(d=>{const value=d.type==='percent'?Number(d.value).toLocaleString('fa-IR')+'٪ تخفیف':Number(d.value).toLocaleString('fa-IR')+' تومان تخفیف';const minimum=Number(d.min_order_toman||0);return \`<article style="border:1px solid rgba(242,44,57,.25);border-radius:16px;background:linear-gradient(145deg,#171719,#0d0d0e);padding:20px;display:flex;flex-direction:column;gap:8px"><small style="color:#aaa">\${izEscape(d.label||'پیشنهاد ITEMZONE')}</small><strong style="font-size:22px;color:#ff4a55">\${izEscape(value)}</strong><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><code dir="ltr" style="font-size:17px;font-weight:900;color:#fff;letter-spacing:1px">\${izEscape(d.code)}</code><button type="button" class="btn btn-outline" data-copy-public-coupon="\${izEscape(d.code)}">کپی کد</button></div><small style="color:#888">\${minimum>0?'حداقل خرید: '+minimum.toLocaleString('fa-IR')+' تومان':'بدون حداقل خرید'}\${d.max_discount_toman?' · سقف تخفیف: '+Number(d.max_discount_toman).toLocaleString('fa-IR')+' تومان':''}</small></article>\`}).join('');
+        host.querySelectorAll('[data-copy-public-coupon]').forEach(btn=>btn.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(btn.dataset.copyPublicCoupon);btn.textContent='کپی شد ✓';}catch(_){const input=document.getElementById('discountCodeInput');if(input){input.value=btn.dataset.copyPublicCoupon;input.focus();btn.textContent='در فرم قرار گرفت ✓';}}}));
+      }catch(error){host.innerHTML='<div class="iz-catalogue-error"><strong>دریافت کدهای تخفیف ممکن نشد</strong><p>لطفاً کمی بعد دوباره تلاش کن.</p></div>';console.warn('Public discounts unavailable',error);}
+    }
+    async function checkItemzoneMaintenance(){
+      const screen=document.getElementById('izMaintenanceScreen');if(!screen)return;
+      try{const response=await fetch(CONFIG.apiBase+'/store/status',{cache:'no-store'});const data=await response.json();if(!response.ok||data.success===false)return;if(data.store?.maintenance_mode){document.getElementById('izMaintenanceMessage').textContent=data.store.maintenance_message||'سایت در حال بروزرسانی است. لطفاً ساعاتی دیگر مجدداً امتحان کنید.';screen.hidden=false;screen.style.display='flex';document.body.style.overflow='hidden';}}
+      catch(error){console.warn('Store status unavailable',error);}
+    }
+    loadPublicDiscounts();
+    checkItemzoneMaintenance();
+
 
   
     /* =========================================
