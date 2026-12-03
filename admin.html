@@ -120,6 +120,7 @@ input:focus,textarea:focus{border-color:var(--red)}
       const player=JSON.stringify(parsedPlayer,null,2);
       const payment=parsedPlayer.payment||{};
       const playerFields=Array.isArray(parsedPlayer.fields)?parsedPlayer.fields:[];
+      const playerValidation=parsedPlayer.player_validation||{};
       const paymentRows=payment.method==='crypto'
         ? [['روش پرداخت',payment.method_label||'رمزارز'],['ارز',payment.currency_label||payment.currency],['شبکه',payment.network],['آدرس کیف پول',payment.address],['حداقل واریز',payment.minimum],['تعداد تأیید شبکه',payment.confirmations],['زمان تقریبی',payment.eta],['مبلغ سفارش',money(payment.amount_toman)],['نکته پرداخت',payment.amount_note]]
         : payment.method
@@ -128,6 +129,9 @@ input:focus,textarea:focus{border-color:var(--red)}
       const paymentHtml=paymentRows.filter(x=>x[1]).map(x=>'<div>'+safe(x[0])+': <b>'+safe(x[1])+'</b></div>').join('');
       const playerHtml=playerFields.filter(x=>x.value).map(x=>'<div>شناسه / فیلد بازیکن — '+safe(x.label||x.key)+': <b dir="ltr">'+safe(x.value)+'</b></div>').join('');
       const legal=parsedPlayer.legal_acceptance||{};
+      const validationHtml=playerValidation.verified
+        ? '<div class="full"><b>تأیید شناسه بازیکن</b><div>وضعیت: <b style="color:#35c98a">تأییدشده توسط وریا</b></div><div>شناسه: <b dir="ltr">'+safe(playerValidation.player_id||'—')+'</b></div><div>نام داخل بازی: <b>'+safe(playerValidation.player_name||'در پاسخ وریا برنگشته')+'</b></div><div>زمان بررسی: '+safe(playerValidation.checked_at||'—')+'</div></div>'
+        : '';
       return `<article class="order">
         <div class="orderhead"><div><div class="code">${safe(o.order_code)}</div><div class="meta">${safe(o.created_at||'')}</div></div><span class="status ${safe(o.status)}">${labels[o.status]||safe(o.status)}</span></div>
         <div class="summary">
@@ -136,6 +140,7 @@ input:focus,textarea:focus{border-color:var(--red)}
           <div>مبلغ: <b>${money(o.amount_toman)}</b></div><div>کاتالوگ: <b>${safe(o.catalogue_name||'—')}</b></div>
           ${paymentHtml?'<div class="full"><b>اطلاعات پرداخت انتخاب‌شده</b></div>'+paymentHtml:''}
           ${playerHtml?'<div class="full"><b>شناسه‌ها و اطلاعات واردشده</b></div>'+playerHtml:''}
+          ${validationHtml}
         </div>
         <div class="actions">
           <button class="btn secondary" data-detail="${i}">جزئیات سفارش</button>
@@ -147,6 +152,7 @@ input:focus,textarea:focus{border-color:var(--red)}
           <div>شناسه سفارش: <b dir="ltr">${safe(o.order_code)}</b></div>
           <div>مبلغ دلاری: ${safe(o.amount_usd||'—')}</div>
           <div><b>روش پرداخت انتخاب‌شده:</b> ${safe(payment.method_label||'ثبت نشده')}</div>
+          ${validationHtml?'<div class="details-payment">'+validationHtml+'</div>':''}
           ${paymentHtml?'<div class="details-payment">'+paymentHtml+'</div>':''}
           <div><b>وضعیت تأیید قوانین:</b> ${legal.accepted_at?'تأیید شده در '+safe(legal.accepted_at):'اطلاعاتی ثبت نشده'}</div>
           <div>اطلاعات کامل بازیکن / سفارش:</div><pre>${safe(player||'—')}</pre>
