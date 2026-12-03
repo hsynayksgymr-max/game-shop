@@ -3113,10 +3113,11 @@
       }
 
       const catalogueReady = product.catalogueLoaded === true;
+      const familyAvailable = product.anyVariantAvailable ?? product.available;
       const availability = !catalogueReady
         ? `<div class="availability"><i></i> آماده انتخاب بسته‌ها</div>`
-        : product.available
-          ? `<div class="availability"><i></i> موجود</div>`
+        : familyAvailable
+          ? `<div class="availability"><i></i> موجود در حداقل یک رجین</div>`
           : `<div class="availability unavailable"><i></i> فعلاً بسته‌ای برای سفارش نیست</div>`;
 
       const minPrice = Number(product.minPrice) || 0;
@@ -3171,8 +3172,8 @@
                 جزئیات محصول
               </button>
 
-              <button class="order-btn" data-order="${product.id}" ${catalogueReady && !product.available ? "disabled" : ""}>
-                ${!catalogueReady ? "انتخاب بسته‌ها ↗" : product.available ? "ثبت سفارش ↗" : "ناموجود"}
+              <button class="order-btn" data-order="${product.id}" ${catalogueReady && !familyAvailable ? "disabled" : ""}>
+                ${!catalogueReady ? "انتخاب بسته‌ها ↗" : familyAvailable ? "انتخاب رجین و سفارش ↗" : "ناموجود"}
               </button>
 
             </div>
@@ -4283,6 +4284,9 @@
       product.catalogueLoaded=true;product.requiresServer=choices.length>0;
       const first=choices.length===1?choices[0]:null;
       const initial=applyProductRegion(product,first||{gameCode:product.variants.find(v=>v.detailsLoaded)?.code});
+      // The catalogue card reflects the whole family; the order modal switches availability to the chosen variant.
+      product.anyVariantAvailable=product.variants.some(v=>v.available);
+      product.available=product.anyVariantAvailable;
       product.description=product.variants.length>1
         ?"نسخه و رجین اکانت را انتخاب کن؛ بسته‌ها و قیمت همان نسخه نمایش داده می‌شود."
         :initial?.playerFields?.length
