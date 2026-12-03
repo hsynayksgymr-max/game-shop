@@ -3354,12 +3354,12 @@
     function addToCart(){
       if(!currentProduct)return;
       if(cartItem){showCartError("سبد خرید فقط ظرفیت یک محصول را دارد. ابتدا محصول فعلی را حذف کن، سپس محصول جدید را اضافه کن.");openCart();return;}
-      if(currentProduct.partialRegionLoad){showCartError("فهرست رجین‌های این محصول کامل دریافت نشده است؛ پنجره را ببند و دوباره باز کن تا نسخه‌های ناموفق دوباره بررسی شوند.");return;}
       const region=currentProduct.regionChoices?.length?currentProduct.regionChoices.find(x=>x.key===selectedRegion):noServerOption;
       if(currentProduct.regionChoices?.length&&!region){showCartError("ابتدا رجین یا سرور اکانت را انتخاب کن.");return;}
       const variant=region?currentProduct.variants.find(x=>x.code===region.gameCode):currentProduct.activeVariant||currentProduct.variants[0];
-      const amount=variant?.amounts?.find(x=>x.value===selectedAmount);
+      const amount=variant?.amounts?.find(x=>String(x.value)===String(selectedAmount));
       if(!amount||!variant){showCartError("برای رجین انتخاب‌شده بستهٔ قابل سفارش وجود ندارد؛ رجین دیگری را انتخاب کن.");return;}
+      if(!variant.detailsLoaded){showCartError("اطلاعات همین رجین کامل دریافت نشده است؛ لطفاً دوباره پنجره محصول را باز کن.");return;}
       if(amount.available===false){showCartError("این بسته در وریا ناموجود است؛ بستهٔ دیگری را انتخاب کن.");return;}
       applyProductRegion(currentProduct,region||{gameCode:variant.code});
       cartItem={product:currentProduct,amount,region:region||{...noServerOption,gameCode:variant.code,variantCode:variant.code},variant};
@@ -5138,9 +5138,11 @@
         selectedRegion=choice?.key||"";if(choice)applyProductRegion(product,choice);
       }
       selectedAmount=document.getElementById("modalAmount").value;
-      const amount=product.amounts.find(x=>x.value===selectedAmount);
+      const amount=product.amounts.find(x=>String(x.value)===String(selectedAmount));
+      const activeVariant=product.activeVariant||product.variants.find(v=>v.code===product.code);
+      const canOrder=!!activeVariant?.detailsLoaded&&!!amount&&amount.available!==false&&!!product.available;
       document.getElementById("selectedVariantPrice").textContent=amount?formatToman(amount.price)+"  |  $"+Number(amount.usd||0).toFixed(6):"—";
-      document.getElementById("modalAddToCart").disabled=!!product.partialRegionLoad||!product.available||!amount||(choices.length>1&&!selectedRegion);
+      document.getElementById("modalAddToCart").disabled=!canOrder||(choices.length>1&&!selectedRegion);
     }
     function handleModalRegionChange(){
       if(!currentProduct)return;
@@ -5195,14 +5197,16 @@
         av.style.color=needsRegion?"#e6a23c":product.available?"#42d99b":"#ff8585";
         populateOrderSelectors(product);
         status.textContent=product.partialRegionLoad
-          ?"فهرست رجین‌ها کامل دریافت نشد؛ برای جلوگیری از سفارش با انتخاب ناقص، ثبت سفارش غیرفعال است. پنجره را ببند و دوباره باز کن تا نسخه‌های ناموفق مجدداً دریافت شوند."
+          ?"اطلاعات بعضی رجین‌ها از وریا دریافت نشد؛ رجین‌هایی که در فهرست نمایش داده می‌شوند و اطلاعاتشان کامل است، قابل سفارش‌اند."
           :needsRegion
             ?"ابتدا رجین اکانت را انتخاب کن تا فقط بسته‌ها و قیمت همان رجین نمایش داده شود."
             :product.available
               ?`✓ ${product.amounts.length.toLocaleString("fa-IR")} بسته آماده انتخاب است.`
               :"در حال حاضر بسته قابل قیمت‌گذاری برای این محصول موجود نیست.";
-        addButton.disabled=!!product.partialRegionLoad||!product.available||!product.amounts.length||(product.regionChoices.length>1&&!selectedRegion);
-        addButton.textContent=product.partialRegionLoad?"فهرست رجین‌ها ناقص است":needsRegion?"ابتدا انتخاب رجین":product.available?"افزودن به سبد خرید":"فعلاً قابل سفارش نیست";
+        const activeVariant=product.activeVariant||product.variants.find(v=>v.code===product.code);
+        const selectedAmountObj=product.amounts.find(x=>String(x.value)===String(selectedAmount));
+        addButton.disabled=!activeVariant?.detailsLoaded||!product.available||!selectedAmountObj||selectedAmountObj.available===false||(product.regionChoices.length>1&&!selectedRegion);
+        addButton.textContent=!activeVariant?.detailsLoaded?"اطلاعات این رجین ناقص است":needsRegion&&!selectedRegion?"ابتدا انتخاب رجین":product.available?"افزودن به سبد خرید":"فعلاً قابل سفارش نیست";
       }catch(error){
         if(currentProduct!==product)return;
         status.textContent=`دریافت اطلاعات ناموفق بود: ${safeText(error.message)} — برای تلاش دوباره پنجره را ببند و دوباره باز کن.`;
