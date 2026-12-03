@@ -3232,11 +3232,8 @@
     let cartItem=null, selectedAmount=null, selectedRegion=null;
     let currentOrderCode=null, currentDiscount=null, lastReceipt=null;
 
-    const DISCOUNT_CODES={
-      "WELCOME10":{type:"percent",value:10,label:"۱۰٪ تخفیف خوش‌آمدگویی"},
-      "IZ5":{type:"percent",value:5,label:"۵٪ تخفیف ITEMZONE"},
-      "GAMER20":{type:"fixed",value:20000,label:"۲۰٬۰۰۰ تومان تخفیف گیمرها"}
-    };
+    // کدهای تخفیف از Worker خوانده و در سمت سرور اعتبارسنجی می‌شوند.
+    const DISCOUNT_CODES={};
 
     const noServerOption={key:"none",label:"بدون انتخاب سرور (طبق اطلاعات API)"};
     const regionOptions=[
@@ -3588,7 +3585,10 @@
     function getDiscountAmount(){
       if(!cartItem||!currentDiscount)return 0;
       const base=Number(cartItem.amount.price||0);
-      return currentDiscount.type==="percent" ? Math.min(Math.round(base*currentDiscount.value/100),base) : Math.min(currentDiscount.value,base);
+      let amount=currentDiscount.type==="percent" ? Math.round(base*currentDiscount.value/100) : Number(currentDiscount.value||0);
+      const cap=Number(currentDiscount.max_discount_toman||0);
+      if(cap>0)amount=Math.min(amount,cap);
+      return Math.min(Math.max(0,amount),base);
     }
 
     function getFinalTotal(){
@@ -3610,15 +3610,24 @@
         <div class="summary-line total final"><span>مبلغ نهایی</span><b>${formatToman(final)}</b></div>`;
     }
 
-    function applyDiscount(){
+    async function applyDiscount(){
       const input=document.getElementById("discountCodeInput"), status=document.getElementById("discountStatus");
       const code=input.value.trim().toUpperCase();
       currentDiscount=null;
       if(!code){status.textContent="کد تخفیف را وارد کن؛ در صورت معتبر بودن، مبلغ نهایی همین‌جا کم می‌شود.";status.className="discount-status";renderCheckoutSummary();return;}
-      const found=DISCOUNT_CODES[code];
-      if(!found){status.textContent="این کد تخفیف معتبر نیست.";status.className="discount-status bad";renderCheckoutSummary();return;}
-      currentDiscount={...found,code};
-      status.textContent=`✓ ${found.label} اعمال شد.`;status.className="discount-status ok";
+      if(!cartItem){status.textContent="ابتدا یک محصول به سبد خرید اضافه کن.";status.className="discount-status bad";return;}
+      status.textContent="در حال بررسی کد تخفیف…";status.className="discount-status";
+      try{
+        const response=await fetch(CONFIG.apiBase+"/discounts/validate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,subtotal_toman:Number(cartItem.amount.price||0)})});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok||data.success===false)throw new Error(data.message||"این کد تخفیف معتبر نیست.");
+        const found=data.discount||{};
+        currentDiscount={code:found.code||code,type:found.type,value:Number(found.value||0),max_discount_toman:found.max_discount_toman,label:found.label||"تخفیف ویژه"};
+        status.textContent="✓ "+currentDiscount.label+" اعمال شد.";
+        status.className="discount-status ok";
+      }catch(error){
+        currentDiscount=null;status.textContent=error.message||"بررسی کد تخفیف انجام نشد.";status.className="discount-status bad";
+      }
       renderCheckoutSummary();
     }
 
