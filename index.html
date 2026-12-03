@@ -2206,6 +2206,7 @@
 .iz-pay-warning{margin-top:11px;padding:11px 12px;border-radius:10px;background:rgba(240,166,43,.09);border:1px solid rgba(240,166,43,.28);color:#f4c778;font-size:11px;line-height:2}.iz-pay-notes{margin:10px 0 0;padding:0 18px 0 0;color:#aaa;font-size:10px;line-height:2.1}.iz-pay-provider{font-size:11px;color:#aaa;margin:8px 0}.iz-pay-provider a{color:#ff7f88;text-decoration:none}
 .iz-legal-list{display:grid;gap:10px;margin-top:15px;padding-top:14px;border-top:1px solid #2a2b33}.iz-legal-item{display:flex;align-items:flex-start;gap:9px;color:#c4c5cb;font-size:11px;line-height:2;cursor:pointer}.iz-legal-item input{width:16px;height:16px;flex:0 0 auto;margin:4px 0 0;accent-color:#e83e50}
 .iz-id-validation{display:none;margin:8px 0;padding:8px 10px;border-radius:9px;font-size:11px;font-weight:700;line-height:1.8}.iz-id-validation.checking,.iz-id-validation.error{display:block;background:rgba(240,179,52,.09);color:#f2c56c;border:1px solid rgba(240,179,52,.25)}.iz-id-validation.valid{display:block;background:rgba(39,201,133,.09);color:#4ee0a4;border:1px solid rgba(39,201,133,.3)}.iz-id-validation.invalid{display:block;background:rgba(242,44,57,.09);color:#ff737f;border:1px solid rgba(242,44,57,.32)}
+    .iz-player-confirmed-name{display:none;margin-top:7px;padding:9px 11px;border-radius:9px;background:rgba(39,201,133,.09);border:1px solid rgba(39,201,133,.28);color:#63e3ac;font-size:12px;font-weight:800}.iz-player-confirmed-name.show{display:block}
 .iz-receipt-payment{grid-column:1/-1;border:1px solid rgba(242,44,57,.24);border-radius:12px;background:rgba(242,44,57,.045);padding:12px}.iz-receipt-payment strong{display:block;color:#fff;margin-bottom:8px}.iz-receipt-payment p{margin:7px 0;color:#aaa;font-size:11px;line-height:2}.iz-receipt-payment code{direction:ltr;display:block;overflow-wrap:anywhere;color:#f4f4f4;font-size:11px}
 @media(max-width:640px){.iz-payment-options{grid-template-columns:1fr}.iz-pay-grid{grid-template-columns:1fr}.iz-payment-step{padding:14px}}
 
@@ -2952,7 +2953,7 @@
           <input id="playerIdInput" type="text" inputmode="text" autocomplete="off" maxlength="80" placeholder="مثلاً 123456789">
           <small>این شناسه را دقیقاً از داخل بازی وارد کن.</small>
         </label>
-        <div class="iz-id-validation" id="playerValidationStatus" aria-live="polite"></div>
+        <div class="iz-id-validation" id="playerValidationStatus" aria-live="polite"></div><div class="iz-player-confirmed-name" id="playerValidationName" aria-live="polite"></div>
         <label class="checkout-field checkout-field-full">
           <span>شماره موبایل فعال برای پیامک <b>*</b></span>
           <input id="customerPhoneInput" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="مثلاً 09123456789" required>
@@ -3392,19 +3393,27 @@
     }
 
     let playerValidationTimer=null, playerValidationController=null, playerValidationSequence=0;
-    let playerValidationState="idle", playerValidationValue="";
+    let playerValidationState="idle", playerValidationValue="", playerValidationData=null;
     function getPrimaryPlayerInput(){
       const fields=[...document.querySelectorAll(".catalog-player-field")];
       return fields.find(x=>/^(player_?id|playerid|userid|uid|account_?id|id)$/i.test(x.dataset.fieldKey||""))||fields.find(x=>x.required&&!/server|charname|nickname/i.test(x.dataset.fieldKey||""))||fields[0]||document.getElementById("playerIdInput");
     }
-    function setPlayerValidation(state,message){
+    function setPlayerValidation(state,message,playerName=""){
       playerValidationState=state;const host=document.getElementById("playerValidationStatus");
       if(host){host.className="iz-id-validation "+state;host.textContent=message||"";}
+      const nameHost=document.getElementById("playerValidationName");
+      if(nameHost){nameHost.textContent=playerName?"نام بازیکن در بازی: "+safeText(playerName):"";nameHost.className="iz-player-confirmed-name"+(playerName?" show":"");}
+    }
+    function extractValidatedPlayerName(payload){
+      const roots=[payload?.player,payload?.data?.player,payload?.result?.player,payload?.data,payload?.result,payload];
+      const keys=["player_name","playerName","username","nickname","character_name","charname","ign","name"];
+      for(const root of roots){if(!root||typeof root!=="object")continue;for(const key of keys){const value=root[key];if(typeof value==="string"&&value.trim())return value.trim();}}
+      return "";
     }
     function resetPlayerValidation(){
       clearTimeout(playerValidationTimer);if(playerValidationController)playerValidationController.abort();
-      playerValidationController=null;playerValidationSequence++;playerValidationState="idle";playerValidationValue="";
-      const host=document.getElementById("playerValidationStatus");if(host){host.className="iz-id-validation";host.textContent="";}
+      playerValidationController=null;playerValidationSequence++;playerValidationState="idle";playerValidationValue="";playerValidationData=null;
+      const host=document.getElementById("playerValidationStatus");if(host){host.className="iz-id-validation";host.textContent="";}const nameHost=document.getElementById("playerValidationName");if(nameHost){nameHost.className="iz-player-confirmed-name";nameHost.textContent="";}
     }
     function attachPlayerValidation(){
       const input=getPrimaryPlayerInput();if(!input||input.dataset.validationBound==="true")return;
@@ -3412,9 +3421,10 @@
     }
     function queuePlayerValidation(){
       clearTimeout(playerValidationTimer);if(playerValidationController)playerValidationController.abort();
-      playerValidationController=null;playerValidationValue="";
+      playerValidationController=null;playerValidationValue="";playerValidationData=null;
+      const nameHost=document.getElementById("playerValidationName");if(nameHost){nameHost.className="iz-player-confirmed-name";nameHost.textContent="";}
       const input=getPrimaryPlayerInput(),value=String(input?.value||"").trim();
-      if(!value){playerValidationState="idle";setPlayerValidation("","");return;}
+      if(!value){playerValidationState="idle";playerValidationData=null;setPlayerValidation("","");return;}
       if(value.length<3){playerValidationState="idle";setPlayerValidation("checking","شناسه را کامل وارد کن تا بررسی شود.");return;}
       playerValidationState="checking";setPlayerValidation("checking","در حال بررسی شناسه با سرویس وریا...");
       playerValidationTimer=setTimeout(()=>validatePlayerId(value),700);
@@ -3431,13 +3441,23 @@
         let data={};try{data=await response.json();}catch(_){}
         if(seq!==playerValidationSequence||String(getPrimaryPlayerInput()?.value||"").trim()!==value)return;
         const code=String(data.error_code||data.error?.code||"").toUpperCase();
-        if(response.ok&&data.success===true){playerValidationState="valid";playerValidationValue=value;setPlayerValidation("valid","✓ تأیید شد؛ شناسه بازیکن معتبر است.");return;}
-        if(response.status===422||["INVALID_PLAYER","PLAYER_NOT_FOUND","INVALID_PLAYER_ID"].includes(code)){playerValidationState="invalid";playerValidationValue="";setPlayerValidation("invalid","✕ ID اشتباهه؛ شناسه یا اطلاعات سرور را بررسی کن.");return;}
-        playerValidationState="error";playerValidationValue="";
-        if(response.status===503||response.status===429||response.status>=500)setPlayerValidation("error","فعلاً امکان بررسی شناسه وجود ندارد؛ کمی بعد دوباره تلاش کن.");
-        else if(response.status===403)setPlayerValidation("error","مجوز اعتبارسنجی وریا فعال نیست؛ باید دسترسی players:validate فعال شود.");
+        const success=data.success===true||data.data?.success===true;
+        const invalidCode=/PLAYER.*(INVALID|NOT_FOUND|NOT_EXIST)|INVALID.*PLAYER/i.test(code);
+        if(response.ok&&success){
+          const playerName=extractValidatedPlayerName(data);
+          playerValidationState="valid";playerValidationValue=value;
+          playerValidationData={verified:true,player_id:value,player_name:playerName||null,checked_at:new Date().toISOString(),source:"Warya API"};
+          setPlayerValidation("valid",playerName?"✓ آیدی تأیید شد؛ نام بازیکن هم دریافت شد.":"✓ آیدی تأیید شد؛ وریا نام بازیکن را در پاسخ برنگرداند.",playerName);
+          return;
+        }
+        if(invalidCode){playerValidationState="invalid";playerValidationValue="";playerValidationData=null;setPlayerValidation("invalid","✕ ID اشتباهه؛ شناسه یا اطلاعات سرور را بررسی کن.");return;}
+        playerValidationState="error";playerValidationValue="";playerValidationData=null;
+        if(response.status===503||response.status===429||response.status>=500)setPlayerValidation("error","سرویس بررسی موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن.");
+        else if(response.status===403)setPlayerValidation("error","مجوز اعتبارسنجی وریا فعال نیست؛ دسترسی players:validate باید فعال شود.");
+        else if(response.status===404)setPlayerValidation("error","مسیر اعتبارسنجی در Worker تعریف نشده یا به آدرس اشتباه وصل است.");
+        else if(response.status===422)setPlayerValidation("error","وریا اطلاعات درخواست را نپذیرفت؛ کد بازی و فیلدهای ارسالی باید بررسی شوند. این پاسخ به‌تنهایی به معنی آیدی اشتباه نیست.");
         else setPlayerValidation("error",data.message||data.error?.message||"بررسی شناسه ناموفق بود؛ دوباره تلاش کن.");
-      }catch(error){if(error.name!=="AbortError"&&seq===playerValidationSequence){playerValidationState="error";playerValidationValue="";setPlayerValidation("error","اتصال به سرویس بررسی برقرار نشد؛ کمی بعد دوباره تلاش کن.");}}
+      }catch(error){if(error.name!=="AbortError"&&seq===playerValidationSequence){playerValidationState="error";playerValidationValue="";playerValidationData=null;setPlayerValidation("error","اتصال به سرویس بررسی برقرار نشد؛ کمی بعد دوباره تلاش کن.");}}
       finally{if(seq===playerValidationSequence)playerValidationController=null;}
     }
     const BANK_PAYMENT={bank:"بانک ملی ایران",owner:"مهین سلیمانی پورشیخ شبانی",card:"6037997597252742",iban:"IR840170000000225638540006"};
@@ -3604,6 +3624,7 @@
         currentDiscount?`🎟️ تخفیف: ${currentDiscount.code} — ${formatToman(getDiscountAmount())}`:null,
         `💵 مبلغ نهایی: ${formatToman(getFinalTotal())}`,
         ...paymentTextLines(payment),
+        playerValidationData?.player_name?"✅ نام بازیکن تأییدشده: "+playerValidationData.player_name:null,
         "قوانین پرداخت و سفارش: تأیید شده",
         note?`📝 توضیحات: ${note}`:null,
         ``,
@@ -3635,7 +3656,7 @@
 
         const selectedPayment=getSelectedPayment();
         const legalAcceptance={player_and_payment_accuracy:true,no_refund_after_account_charge:true,admin_payment_review_and_unpaid_cancellation:true,accepted_at:new Date().toISOString()};
-        const playerData={fields:playerFields.filter(f=>f.value).map(f=>({key:f.key,label:f.label,value:f.value})),region:cartItem.product.requiresServer?{key:cartItem.region.key,label:cartItem.region.label,value:cartItem.region.value}:null,nickname:customerName||null,note:note||null,payment:selectedPayment,legal_acceptance:legalAcceptance};
+        const playerData={fields:playerFields.filter(f=>f.value).map(f=>({key:f.key,label:f.label,value:f.value})),region:cartItem.product.requiresServer?{key:cartItem.region.key,label:cartItem.region.label,value:cartItem.region.value}:null,nickname:customerName||null,note:note||null,payment:selectedPayment,player_validation:playerValidationData,legal_acceptance:legalAcceptance};
 
         const response=await fetch(`${CONFIG.apiBase}/orders`,{
           method:"POST",
@@ -3690,6 +3711,7 @@
           uid:playerFields.find(f=>f.value)?.value||"",
           playerFields,
           payment:selectedPayment,
+          playerValidation:playerValidationData,
           legalAcceptance,
           name:customerName,
           phone,
@@ -3841,7 +3863,7 @@
 
     async function copyReceipt(){
       if(!lastReceipt)return;
-      const text=[`🧾 رسید ${CONFIG.siteName}`,`کد سفارش: ${lastReceipt.code}`,lastReceipt.phone?`شماره موبایل: ${lastReceipt.phone}`:null,`بازی/محصول: ${lastReceipt.game}`,`محصول: ${lastReceipt.productName}`,`مقدار: ${lastReceipt.amountLabel}`,`سرور / منطقه: ${lastReceipt.regionKey==="none"?"نیازی به انتخاب ندارد":lastReceipt.regionLabel}`,...(lastReceipt.playerFields||[{label:"Player ID / UID",value:lastReceipt.uid}]).filter(f=>f.value).map(f=>`${f.label}: ${f.value}`),...paymentTextLines(lastReceipt.payment),lastReceipt.discountAmount?`تخفیف: ${lastReceipt.discountCode} — ${formatToman(lastReceipt.discountAmount)}`:null,`مبلغ نهایی: ${formatToman(lastReceipt.finalPrice)}`,`تاریخ: ${formatDateTime(lastReceipt.createdAt)}`].filter(Boolean).join("\n");
+      const text=[`🧾 رسید ${CONFIG.siteName}`,`کد سفارش: ${lastReceipt.code}`,lastReceipt.phone?`شماره موبایل: ${lastReceipt.phone}`:null,`بازی/محصول: ${lastReceipt.game}`,`محصول: ${lastReceipt.productName}`,`مقدار: ${lastReceipt.amountLabel}`,`سرور / منطقه: ${lastReceipt.regionKey==="none"?"نیازی به انتخاب ندارد":lastReceipt.regionLabel}`,...(lastReceipt.playerFields||[{label:"Player ID / UID",value:lastReceipt.uid}]).filter(f=>f.value).map(f=>`${f.label}: ${f.value}`),...paymentTextLines(lastReceipt.payment),lastReceipt.playerValidation?.player_name?"نام بازیکن تأییدشده: "+lastReceipt.playerValidation.player_name:null,lastReceipt.discountAmount?`تخفیف: ${lastReceipt.discountCode} — ${formatToman(lastReceipt.discountAmount)}`:null,`مبلغ نهایی: ${formatToman(lastReceipt.finalPrice)}`,`تاریخ: ${formatDateTime(lastReceipt.createdAt)}`].filter(Boolean).join("\n");
       try{await navigator.clipboard.writeText(text);alert("اطلاعات رسید کپی شد ✓");}catch(_){alert("کپی توسط مرورگر مسدود شد.");}
     }
 
