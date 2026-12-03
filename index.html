@@ -4240,7 +4240,10 @@
           usd,basePrice:price.base,profit:price.profit,totalPrice:price.total,price:price.total,
           available:!explicitlyOut,kind:item.kind||"",raw:item};
       }).filter(x=>x&&x.value);
-      variant.amounts=amounts.filter(x=>x.available);variant.playerFields=fields;variant.serverOptions=servers;
+      variant.amounts=amounts.filter(x=>x.available);
+      // When Warya supplies a dedicated servers list, use the dropdown instead of asking the customer to type server_id again.
+      variant.playerFields=servers.length?fields.filter(f=>!/^(server_?id|server|region_?id|region)$/i.test(String(f.key||""))):fields;
+      variant.serverOptions=servers;
       variant.available=variant.amounts.length>0;variant.catalogueTotal=amounts.length;variant.detailsLoaded=true;
       return variant;
     }
