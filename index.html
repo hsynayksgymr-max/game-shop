@@ -3330,7 +3330,7 @@
         <div class="cart-meta">
           <div>بازی: <b>${cartItem.product.game}</b></div>
           <div>مقدار: <b>${cartItem.amount.label}</b></div>
-          <div>رجین: <b>${cartItem.region.label}</b></div>
+          ${cartItem.product.requiresServer?'<div>رجین / سرور: <b>'+safeText(cartItem.region.label)+'</b></div>':''}
           <div>قیمت: <b>${formatToman(cartItem.amount.price)}</b></div>
           ${cartItem.amount.usd?`<div>قیمت پایه: <b dir="ltr">$${Number(cartItem.amount.usd).toFixed(6)}</b></div>`:""}
         </div>
