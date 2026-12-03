@@ -3271,7 +3271,7 @@
     async function restoreSavedCart(){
       if(!pendingCartRestore||!products.length||cartItem)return;
       const raw=pendingCartRestore,legacyIds=new Set([raw.productId,raw.variantCode].filter(Boolean).map(String));
-      const product=products.find(x=>String(x.id)===String(raw.productId)||x.variants.some(v=>legacyIds.has(String(v.code))));
+      const product=products.find(x=>String(x.id)===String(raw.productId)||x.legacyIds?.includes(String(raw.productId))||x.variants.some(v=>legacyIds.has(String(v.code))));
       if(!product){pendingCartRestore=null;return;}
       try{
         await loadProductDetails(product);
@@ -4140,9 +4140,10 @@
           available:true,featured:false,popular:false,apiBacked:true,catalogueLoaded:false,
           playerFields:[],serverOptions:[],regionChoices:[],requiresServer:false,amounts:[],
           minPrice:0,maxPrice:0,catalogueTotal:0,categoryKey:category.key,category:category.label,
-          rawGame:row,variants:[],activeVariant:null
+          rawGame:row,variants:[],legacyIds:[],activeVariant:null
         });
         const family=map.get(familyKey);
+        for(const legacyId of [code,"family_"+category.key+"_"+code])if(!family.legacyIds.includes(legacyId))family.legacyIds.push(legacyId);
         if(!family.variants.some(v=>v.code===code))family.variants.push({
           code,name:gameNameOf(row),regionLabel:info.regionLabel,rawGame:row,
           detailsLoaded:false,amounts:[],playerFields:[],serverOptions:[],available:false,
@@ -4364,7 +4365,7 @@
         if(!products.length)return values;
         // Migrate older favorites saved under the pre-grouping game-code IDs.
         const migrated=[...new Set(values.map(id=>{
-          const match=products.find(p=>String(p.id)===id||p.variants.some(v=>String(v.code)===id));
+          const match=products.find(p=>String(p.id)===id||p.legacyIds?.includes(id)||p.variants.some(v=>String(v.code)===id));
           return match?String(match.id):id;
         }))];
         if(JSON.stringify(migrated)!==JSON.stringify(values))localStorage.setItem(STORAGE_KEYS.favorites,JSON.stringify(migrated));
