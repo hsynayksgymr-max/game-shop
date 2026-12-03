@@ -4515,15 +4515,30 @@
 
     function renderModalAmounts(product,preferredValue=""){
       const amountSelect=document.getElementById("modalAmount");
-      const amounts=product.amounts||[],availableCount=countAvailableAmounts(product);
-      if(!amounts.length){amountSelect.innerHTML='<option value="" selected disabled>بسته‌ای از وریا دریافت نشد</option>';selectedAmount="";return;}
-      let selectedOne=false;
-      const options=amounts.map(x=>{
-        const value=String(x.value).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-        const available=x.available!==false;
-        const selected=available&&!selectedOne&&(preferredValue?x.value===preferredValue:true);
-        if(selected)selectedOne=true;
-        const label=available?safeText(x.label)+' — 
+      const amounts=product.amounts||[];
+      const availableAmounts=amounts.filter(item=>item.available!==false);
+      if(!amounts.length){
+        amountSelect.innerHTML='<option value="" selected disabled>بسته‌ای از وریا دریافت نشد</option>';
+        selectedAmount="";
+        return;
+      }
+      const preferredExists=availableAmounts.some(item=>item.value===preferredValue);
+      const selectedValue=preferredExists?preferredValue:(availableAmounts[0]?.value||"");
+      let html=availableAmounts.length
+        ?'<option value="" disabled>بسته را انتخاب کن؛ موارد ناموجود قابل انتخاب نیستند</option>'
+        :'<option value="" selected disabled>تمام بسته‌های این محصول ناموجودند</option>';
+      for(const item of amounts){
+        const value=String(item.value).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        const available=item.available!==false;
+        const label=available
+          ?safeText(item.label)+" — $"+Number(item.usd||0).toFixed(6)+" — "+formatToman(item.price)+" — موجود"
+          :safeText(item.label)+" — ناموجود";
+        html+='<option value="'+value+'" '+(available?"":"disabled ")+(available&&item.value===selectedValue?"selected":"")+'>'+label+'</option>';
+      }
+      amountSelect.innerHTML=html;
+      selectedAmount=selectedValue;
+    }
+
     function populateOrderSelectors(product){
       const regionSelect=document.getElementById("modalRegion"),regionField=document.getElementById("modalRegionField"),choices=product.regionChoices||[];
       if(choices.length){
