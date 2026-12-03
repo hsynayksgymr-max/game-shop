@@ -2209,6 +2209,12 @@
 .iz-receipt-payment{grid-column:1/-1;border:1px solid rgba(242,44,57,.24);border-radius:12px;background:rgba(242,44,57,.045);padding:12px}.iz-receipt-payment strong{display:block;color:#fff;margin-bottom:8px}.iz-receipt-payment p{margin:7px 0;color:#aaa;font-size:11px;line-height:2}.iz-receipt-payment code{direction:ltr;display:block;overflow-wrap:anywhere;color:#f4f4f4;font-size:11px}
 @media(max-width:640px){.iz-payment-options{grid-template-columns:1fr}.iz-pay-grid{grid-template-columns:1fr}.iz-payment-step{padding:14px}}
 
+
+    .iz-price-update-notice{width:min(1200px,calc(100% - 28px));margin:12px auto 16px;padding:11px 15px;border:1px solid rgba(47,201,138,.28);border-radius:12px;background:linear-gradient(100deg,rgba(35,178,119,.10),rgba(17,19,23,.92));color:#d8f8e9;font-size:12px;text-align:center;line-height:1.9}
+    .iz-price-update-notice strong{color:#61e5a7}
+    .iz-crypto-amount{border-color:rgba(48,207,139,.42);background:rgba(27,150,99,.09)}
+    .iz-crypto-amount strong{color:#6ce8ad;font-size:15px}
+
 </style>
 </head>
 
@@ -2240,7 +2246,7 @@
     </div>
   </div>
   <script src="https://api.tgju.org/v1/widget/v2" defer></script>
-
+  <div class="iz-price-update-notice"><strong>قیمت‌های ITEMZONE به‌روز هستند.</strong> تمام قیمت‌های محصولات بر اساس نرخ‌های تنظیم‌شده محاسبه می‌شوند؛ برای اطلاع از قیمت یا ثبت سفارش نیازی به پیام‌دادن و هماهنگی با ادمین نیست.</div>
 
   <div class="iz-loader" id="izLoader" aria-label="در حال بارگذاری ITEMZONE">
     <div class="iz-loader-core">
@@ -3043,7 +3049,16 @@
     const CONFIG = {
       siteName: "ITEMZONE",
       apiBase: "https://nexa-game-api.hsynayksgymr.workers.dev/api",
+      // =========================================
+      // نرخ‌های قابل‌ویرایش روزانه (همه بر حسب تومان)
+      // برای به‌روزرسانی قیمت‌ها فقط همین سه عدد را تغییر بده:
+      // usdToToman = نرخ دلار برای تبدیل قیمت محصولات کاتالوگ به تومان
+      // usdtToToman = نرخ هر ۱ تتر برای محاسبه مقدار واریز USDT
+      // trxToToman  = نرخ هر ۱ ترون برای محاسبه مقدار واریز TRX
+      // =========================================
       usdToToman: 295000,
+      usdtToToman: 305920,
+      trxToToman: 86105,
       lowPriceThreshold: 300000,
       lowPriceProfit: 58000,
       standardProfit: 125000,
@@ -3420,11 +3435,23 @@
       TRX:{currency:"TRX",label:"ترون (TRX)",network:"TRC20",address:"TLac9gCvzFJUMeddkVZXdSYjMcsQu7Py5h",minimum:"0.1 TRX",confirmations:"10",eta:"حدود ۱ دقیقه",only:"به این آدرس فقط ترون (TRX) روی شبکه TRC20 واریز کنید."}
     };
     const CRYPTO_NOTES=["شبکه انتقال در مبدأ و مقصد باید کاملاً یکسان باشد؛ شبکه اشتباه می‌تواند باعث از دست رفتن دائمی دارایی شود.","فقط همان رمزارزی را ارسال کن که آدرس مقصد برای آن ساخته شده است.","در شبکه‌هایی که به ممو یا تگ نیاز دارند، آن را دقیق وارد کن؛ در غیر این صورت واریز ممکن است به حساب اضافه نشود.","حداقل مقدار مجاز شبکه را رعایت کن؛ واریز کمتر از حداقل قابل ثبت نیست.","آدرس را فقط از همین صفحه و برای همان شبکه کپی کن؛ از آدرس‌های قدیمی یا ذخیره‌شده استفاده نکن.","واریز مستقیم از صرافی‌های خارجی توصیه نمی‌شود؛ بهتر است ابتدا دارایی را به کیف‌پول شخصی منتقل کنی.","تأیید واریز ممکن است حداقل یک دقیقه طول بکشد و به شلوغی شبکه وابسته است.","TXID را تا نهایی‌شدن واریز نگه دار تا در صورت نیاز قابل پیگیری باشد."];
+    // مقدار رمزارز با نرخ دستی بالا محاسبه و برای جلوگیری از کم‌واریزی رو به بالا تا ۶ رقم اعشار گرد می‌شود.
+    function calculateCryptoAmount(amountToman,rateToman){
+      const amount=Number(amountToman),rate=Number(rateToman);
+      if(!Number.isFinite(amount)||!Number.isFinite(rate)||rate<=0)return "0.000000";
+      const rounded=Math.ceil((amount/rate-1e-10)*1000000)/1000000;
+      return rounded.toFixed(6);
+    }
     function getSelectedPayment(){
       const method=document.querySelector('input[name="izPaymentMethod"]:checked')?.value||"";
       if(method==="crypto"){
         const c=CRYPTO_PAYMENT[document.getElementById("cryptoCurrency").value];if(!c)return null;
-        return {method:"crypto",method_label:"پرداخت رمزارزی",currency:c.currency,currency_label:c.label,network:c.network,address:c.address,minimum:c.minimum,confirmations:c.confirmations,eta:c.eta,only:c.only,provider:"Bit24",provider_url:"https://bit24.cash",amount_toman:getFinalTotal(),amount_note:"معادل دقیق رمزارز در سایت محاسبه نمی‌شود؛ پیش از انتقال، مقدار دقیق را بر اساس نرخ لحظه‌ای از ادمین دریافت کنید."};
+        const rateToman=c.currency==="USDT"?CONFIG.usdtToToman:CONFIG.trxToToman;
+        const amountToman=getFinalTotal();
+        const amountCrypto=calculateCryptoAmount(amountToman,rateToman);
+        const minimumNumber=Number(String(c.minimum).match(/[0-9.]+/)?.[0]||0);
+        const belowMinimum=Number(amountCrypto)<minimumNumber;
+        return {method:"crypto",method_label:"پرداخت رمزارزی",currency:c.currency,currency_label:c.label,network:c.network,address:c.address,minimum:c.minimum,confirmations:c.confirmations,eta:c.eta,only:c.only,provider:"Bit24",provider_url:"https://bit24.cash",amount_toman:amountToman,rate_toman:rateToman,amount_crypto:amountCrypto,below_minimum:belowMinimum,amount_note:belowMinimum?"مبلغ این سفارش از حداقل واریز شبکه کمتر است؛ برای این سفارش از کارت‌به‌کارت یا شبا‌به‌شبا استفاده کن.":"مقدار رمزارز بر اساس نرخ تنظیم‌شده ITEMZONE محاسبه شده است؛ نیازی به هماهنگی با ادمین برای استعلام قیمت نیست."};
       }
       if(method==="card")return {method:"card",method_label:"کارت‌به‌کارت",bank:BANK_PAYMENT.bank,account_holder:BANK_PAYMENT.owner,card_number:BANK_PAYMENT.card,amount_toman:getFinalTotal()};
       if(method==="iban")return {method:"iban",method_label:"شبا‌به‌شبا",bank:BANK_PAYMENT.bank,account_holder:BANK_PAYMENT.owner,iban:BANK_PAYMENT.iban,amount_toman:getFinalTotal()};
@@ -3432,7 +3459,7 @@
     }
     function paymentTextLines(p){
       if(!p)return [];
-      if(p.method==="crypto")return ["روش پرداخت: رمزارز — "+p.currency_label,"شبکه: "+p.network,"آدرس کیف پول: "+p.address,"حداقل واریز: "+p.minimum,"مبلغ سفارش: "+formatToman(p.amount_toman),p.amount_note];
+      if(p.method==="crypto")return ["روش پرداخت: رمزارز — "+p.currency_label,"شبکه: "+p.network,"مبلغ سفارش: "+formatToman(p.amount_toman),"نرخ محاسبه: هر ۱ "+p.currency+" = "+Number(p.rate_toman).toLocaleString("fa-IR")+" تومان","مقدار دقیق قابل واریز: "+p.amount_crypto+" "+p.currency,"حداقل واریز شبکه: "+p.minimum,"آدرس کیف پول: "+p.address,p.amount_note];
       return ["روش پرداخت: "+p.method_label,"بانک: "+p.bank,"نام صاحب حساب: "+p.account_holder,p.method==="card"?"شماره کارت: "+p.card_number:"شماره شبا: "+p.iban,"مبلغ قابل پرداخت: "+formatToman(p.amount_toman)];
     }
     function renderPaymentInfo(){
@@ -3442,7 +3469,8 @@
       if(method==="crypto"){
         const p=getSelectedPayment();
         document.getElementById("cryptoPaymentInfo").innerHTML='<div class="iz-pay-provider">واریز با میزبانی <a href="https://bit24.cash" target="_blank" rel="noopener noreferrer">بیت ۲۴</a></div><p style="color:#ddd;font-size:11px;line-height:2">'+p.only+'</p>'+
-        '<div class="iz-pay-grid"><div class="iz-pay-cell"><small>شبکه انتقال</small><strong>'+safeText(p.network)+'</strong></div><div class="iz-pay-cell"><small>حداقل واریز</small><strong dir="ltr">'+safeText(p.minimum)+'</strong></div><div class="iz-pay-cell"><small>تأییدهای لازم</small><strong>'+p.confirmations+' تأیید</strong></div><div class="iz-pay-cell"><small>زمان تقریبی</small><strong>'+p.eta+'</strong></div><div class="iz-pay-cell"><small>مبلغ سفارش</small><strong>'+formatToman(p.amount_toman)+'</strong></div></div>'+
+        '<div class="iz-pay-grid"><div class="iz-pay-cell"><small>شبکه انتقال</small><strong>'+safeText(p.network)+'</strong></div><div class="iz-pay-cell"><small>نرخ هر واحد</small><strong>'+Number(p.rate_toman).toLocaleString("fa-IR")+' تومان</strong></div><div class="iz-pay-cell"><small>حداقل واریز</small><strong dir="ltr">'+safeText(p.minimum)+'</strong></div><div class="iz-pay-cell"><small>تأییدهای لازم</small><strong>'+p.confirmations+' تأیید</strong></div><div class="iz-pay-cell"><small>زمان تقریبی</small><strong>'+p.eta+'</strong></div><div class="iz-pay-cell"><small>مبلغ سفارش</small><strong>'+formatToman(p.amount_toman)+'</strong></div></div>'+
+        '<div class="iz-pay-cell iz-crypto-amount"><small>مقدار دقیق قابل واریز</small><strong dir="ltr">'+safeText(p.amount_crypto)+' '+safeText(p.currency)+'</strong></div>'+
         '<div class="iz-pay-address"><code>'+safeText(p.address)+'</code><button class="iz-copy-pay" type="button" data-copy-pay="'+safeText(p.address)+'">کپی آدرس</button></div><div class="iz-pay-warning">'+safeText(p.amount_note)+'<br>'+safeText(p.only)+'</div><ul class="iz-pay-notes">'+CRYPTO_NOTES.map(x=>'<li>'+safeText(x)+'</li>').join("")+'</ul>';
       }else if(method==="card"||method==="iban"){
         const p=getSelectedPayment(),account=method==="card"?p.card_number:p.iban,label=method==="card"?"شماره کارت":"شماره شبا";
@@ -3546,6 +3574,7 @@
       if(!primaryValue||playerValidationState!=="valid"||playerValidationValue!==primaryValue){document.getElementById("checkoutNote").textContent=playerValidationState==="invalid"?"آیدی واردشده معتبر نیست؛ آن را اصلاح کن.":"ابتدا آیدی بازیکن را وارد کن و منتظر تأیید سبزرنگ وریا بمان.";primary?.focus();return null;}
       const payment=getSelectedPayment();
       if(!payment){document.getElementById("checkoutNote").textContent="لطفاً روش پرداخت را انتخاب کن.";document.getElementById("paymentStep").scrollIntoView({behavior:"smooth",block:"center"});return null;}
+      if(payment.method==="crypto"&&payment.below_minimum){document.getElementById("checkoutNote").textContent="مبلغ سفارش از حداقل واریز این شبکه کمتر است؛ لطفاً روش پرداخت ریالی را انتخاب کن.";document.getElementById("paymentStep").scrollIntoView({behavior:"smooth",block:"center"});return null;}
       if(!document.getElementById("paymentLegalAccuracy").checked||!document.getElementById("paymentLegalRefund").checked||!document.getElementById("paymentLegalTransfer").checked){document.getElementById("checkoutNote").textContent="برای ادامه، همه قوانین پرداخت و سفارش را تأیید کن.";document.getElementById("paymentStep").scrollIntoView({behavior:"smooth",block:"center"});return null;}
       const uid=playerFields.find(f=>f.value)?.value||"";
       const message=[
