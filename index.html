@@ -1561,6 +1561,8 @@
       text-align: center;
       margin-top: 13px;
     }
+    .modal-note.stock-warning{color:#ff9a9f;padding:10px 12px;border:1px solid rgba(242,44,57,.3);border-radius:9px;background:rgba(242,44,57,.075);line-height:1.9;font-weight:700}
+    .modal-note.stock-ok{color:#65dca7;padding:8px 10px;border:1px solid rgba(66,217,155,.2);border-radius:9px;background:rgba(66,217,155,.045);line-height:1.9}
 
     /* =========================================
        REVEAL & UTILITIES
@@ -3283,7 +3285,7 @@
         const variant=product.variants.find(x=>x.code===(choice?.gameCode||preferredCode))||product.variants.find(x=>x.detailsLoaded);
         if(!variant){pendingCartRestore=null;return;}
         applyProductRegion(product,choice||{gameCode:variant.code});
-        const amount=variant.amounts.find(x=>x.value===raw.amountValue);if(!amount){pendingCartRestore=null;return;}
+        const amount=variant.amounts.find(x=>x.value===raw.amountValue);if(!amount||amount.available===false){pendingCartRestore=null;return;}
         const region=choice||{key:"none",label:"بدون انتخاب رجین (طبق اطلاعات API)",value:null,serverId:null,gameCode:variant.code,variantCode:variant.code};
         cartItem={product,amount,region,variant};pendingCartRestore=null;renderCart();
       }catch(error){console.warn("ITEMZONE cart restore failed:",error);pendingCartRestore=null;}
@@ -3361,6 +3363,7 @@
       const variant=region?currentProduct.variants.find(x=>x.code===region.gameCode):currentProduct.activeVariant||currentProduct.variants[0];
       const amount=variant?.amounts?.find(x=>x.value===selectedAmount);
       if(!amount||!variant){showCartError("برای رجین انتخاب‌شده بستهٔ قابل سفارش وجود ندارد؛ رجین دیگری را انتخاب کن.");return;}
+      if(amount.available===false){showCartError("این بسته در وریا ناموجود است؛ بستهٔ دیگری را انتخاب کن.");return;}
       applyProductRegion(currentProduct,region||{gameCode:variant.code});
       cartItem={product:currentProduct,amount,region:region||{...noServerOption,gameCode:variant.code,variantCode:variant.code},variant};
       saveCart();closeProductModal();openCart();
@@ -4255,6 +4258,44 @@
       }
     }
 
+    function isWaryaCatalogueItemAvailable(item){
+      const stock=String(item.stock_status??"").trim().toLowerCase().replace(/[\s-]+/g,"_");
+      const availability=String(item.availability??"").trim().toLowerCase();
+      const label=String(item.availability_label??"").trim().toLowerCase();
+      const availableValue=String(item.available??"").trim().toLowerCase();
+      const out=availability.includes("outofstock")||label.includes("ناموجود")||
+        ["out_of_stock","outofstock","sold_out","unavailable","not_available"].includes(stock)||
+        item.available===false||availableValue==="false"||availableValue==="0";
+      const inside=availability.includes("instock")||label.includes("موجود")||
+        ["in_stock","instock","available"].includes(stock)||item.available===true||
+        availableValue==="true"||availableValue==="1";
+      return out?false:inside?true:true;
+    }
+    function countAvailableAmounts(product){
+      return (product?.amounts||[]).filter(item=>item.available===true).length;
+    }
+    function updateStockNotice(element,product,regionLabel=""){
+      if(!element||!product)return;
+      const total=(product.amounts||[]).length,available=countAvailableAmounts(product);
+      const prefix=regionLabel?"برای "+regionLabel+": ":"";
+      element.classList.remove("stock-warning","stock-ok");
+      if(product.partialRegionLoad){
+        element.textContent="فهرست موجودی کامل دریافت نشد؛ سفارش تا دریافت کامل اطلاعات غیرفعال است. پنجره را ببند و دوباره باز کن.";
+        element.classList.add("stock-warning");
+      }else if(total===0){
+        element.textContent="وریا هیچ بستهٔ قیمت‌دار برای این محصول برنگرداند؛ فعلاً امکان سفارش وجود ندارد.";
+        element.classList.add("stock-warning");
+      }else if(available===0){
+        element.textContent=prefix+"هر "+total.toLocaleString("fa-IR")+" بستهٔ این محصول در وریا ناموجود است؛ فعلاً امکان سفارش وجود ندارد.";
+        element.classList.add("stock-warning");
+      }else if(available<total){
+        element.textContent=prefix+available.toLocaleString("fa-IR")+" عدد از "+total.toLocaleString("fa-IR")+" بسته موجود است. بسته‌های ناموجود با برچسب «ناموجود» مشخص شده‌اند و قابل انتخاب نیستند.";
+        element.classList.add("stock-warning");
+      }else{
+        element.textContent=prefix+"هر "+available.toLocaleString("fa-IR")+" بسته در حال حاضر موجود است.";
+        element.classList.add("stock-ok");
+      }
+    }
     async function loadVariantDetails(variant){
       if(variant.detailsLoaded)return variant;
       const code=encodeURIComponent(variant.code);
@@ -4268,17 +4309,17 @@
       const servers=normalizeServers(serverPayload.servers??serverPayload.data?.servers??serverPayload.data);
       const amounts=catalogue.map(item=>{
         const usd=Number(item.sale_price_usd??item.sale_price);if(!Number.isFinite(usd)||usd<=0)return null;
-        const price=usdToTomanPrice(usd),availability=String(item.availability??"").toLowerCase(),stock=String(item.stock_status??"").toLowerCase();
-        const explicitlyOut=availability.includes("outofstock")||stock==="out_of_stock"||item.available===false;
-        return {value:String(item.catalogue_name??item.name??item.id??""),label:String(item.catalogue_name??item.name??"بسته"),
+        const price=usdToTomanPrice(usd),available=isWaryaCatalogueItemAvailable(item);
+        return {value:String(item.catalogue_name??item.name??item.id??item.catalogue_id??""),label:String(item.catalogue_name??item.name??"بسته"),
           usd,basePrice:price.base,profit:price.profit,totalPrice:price.total,price:price.total,
-          available:!explicitlyOut,kind:item.kind||"",raw:item};
+          available,availabilityLabel:available?"موجود":"ناموجود",kind:item.kind||"",raw:item};
       }).filter(x=>x&&x.value);
-      variant.amounts=amounts.filter(x=>x.available);
-      // When Warya supplies a dedicated servers list, use the dropdown instead of asking the customer to type server_id again.
+      // Keep sold-out packages visible so customers see their real Warya stock state.
+      variant.amounts=amounts;
+      variant.availableAmounts=amounts.filter(x=>x.available);
       variant.playerFields=servers.length?fields.filter(f=>!/^(server_?id|server|region_?id|region)$/i.test(String(f.key||""))):fields;
       variant.serverOptions=servers;
-      variant.available=variant.amounts.length>0;variant.catalogueTotal=amounts.length;variant.detailsLoaded=true;
+      variant.available=variant.availableAmounts.length>0;variant.catalogueTotal=amounts.length;variant.detailsLoaded=true;
       return variant;
     }
     function applyProductRegion(product,choice){
@@ -4286,7 +4327,7 @@
       if(!variant)return null;
       product.activeVariant=variant;product.code=variant.code;product.amounts=variant.amounts||[];
       product.playerFields=variant.playerFields||[];product.serverOptions=variant.serverOptions||[];
-      product.requiresServer=(product.regionChoices||[]).length>0;product.available=product.amounts.length>0;
+      product.requiresServer=(product.regionChoices||[]).length>0;product.available=variant.availableAmounts?variant.availableAmounts.length>0:(product.amounts||[]).some(x=>x.available!==false);
       return variant;
     }
     async function loadProductDetails(product){
@@ -4474,7 +4515,575 @@
 
     function renderModalAmounts(product,preferredValue=""){
       const amountSelect=document.getElementById("modalAmount");
-      amountSelect.innerHTML=(product.amounts||[]).map((x,i)=>'<option value="'+String(x.value).replace(/"/g,"&quot;")+'" '+((preferredValue?x.value===preferredValue:i===0)?"selected":"")+'>'+safeText(x.label)+' — $'+Number(x.usd||0).toFixed(6)+' — '+formatToman(x.price)+'</option>').join("");
+      const amounts=product.amounts||[],availableCount=countAvailableAmounts(product);
+      if(!amounts.length){amountSelect.innerHTML='<option value="" selected disabled>بسته‌ای از وریا دریافت نشد</option>';selectedAmount="";return;}
+      let selectedOne=false;
+      const options=amounts.map(x=>{
+        const value=String(x.value).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        const available=x.available!==false;
+        const selected=available&&!selectedOne&&(preferredValue?x.value===preferredValue:true);
+        if(selected)selectedOne=true;
+        const label=available?safeText(x.label)+' — 
+    function populateOrderSelectors(product){
+      const regionSelect=document.getElementById("modalRegion"),regionField=document.getElementById("modalRegionField"),choices=product.regionChoices||[];
+      if(choices.length){
+        regionField.style.display="";
+        const placeholder=choices.length>1?'<option value="" selected disabled>رجین اکانت را انتخاب کن</option>':"";
+        regionSelect.innerHTML=placeholder+choices.map(x=>'<option value="'+x.key+'" '+(choices.length===1?"selected":"")+'>'+safeText(x.label)+'</option>').join("");
+        const one=choices.length===1?choices[0]:null;selectedRegion=one?.key||"";
+        if(one)applyProductRegion(product,one);
+      }else{
+        regionField.style.display="none";regionSelect.innerHTML="";selectedRegion="";
+        applyProductRegion(product,{gameCode:product.activeVariant?.code||product.variants[0]?.code});
+      }
+      if(choices.length>1){
+        document.getElementById("modalAmount").innerHTML='<option value="" selected disabled>ابتدا رجین را انتخاب کن</option>';
+        selectedAmount="";
+      }else renderModalAmounts(product);
+      updateSelectedVariant(product);
+    }
+    function updateSelectedVariant(product){
+      const choices=product.regionChoices||[];
+      if(choices.length){
+        const choice=choices.find(x=>x.key===document.getElementById("modalRegion").value);
+        selectedRegion=choice?.key||"";if(choice)applyProductRegion(product,choice);
+      }
+      selectedAmount=document.getElementById("modalAmount").value;
+      const amount=product.amounts.find(x=>x.value===selectedAmount);
+      document.getElementById("selectedVariantPrice").textContent=amount?formatToman(amount.price)+"  |  $"+Number(amount.usd||0).toFixed(6):"—";
+      document.getElementById("modalAddToCart").disabled=!!product.partialRegionLoad||!product.available||!amount||(choices.length>1&&!selectedRegion);
+    }
+    function handleModalRegionChange(){
+      if(!currentProduct)return;
+      const choice=currentProduct.regionChoices.find(x=>x.key===document.getElementById("modalRegion").value);
+      if(!choice){selectedRegion="";updateSelectedVariant(currentProduct);return;}
+      applyProductRegion(currentProduct,choice);selectedRegion=choice.key;
+      const prior=selectedAmount;renderModalAmounts(currentProduct,prior);
+      const prices=currentProduct.amounts.map(x=>Number(x.price)||0).filter(Boolean);
+      const min=prices.length?Math.min(...prices):0,max=prices.length?Math.max(...prices):0;
+      document.getElementById("modalPrice").textContent=prices.length>1?min.toLocaleString("fa-IR")+" تا "+max.toLocaleString("fa-IR")+" تومان":prices.length?formatToman(min):"—";
+      const av=document.getElementById("modalAvailability");
+      av.textContent=currentProduct.available?"موجود":"برای این رجین بسته‌ای قابل سفارش نیست";
+      av.style.color=currentProduct.available?"#42d99b":"#ff8585";
+      document.getElementById("modalLoadStatus").textContent=currentProduct.partialRegionLoad
+        ?"فهرست رجین‌ها کامل دریافت نشده؛ پنجره را ببند و دوباره باز کن تا نسخه‌های ناموفق دوباره بررسی شوند."
+        :currentProduct.available
+          ?"✓ "+currentProduct.amounts.length.toLocaleString("fa-IR")+" بسته برای "+choice.label+" آماده انتخاب است."
+          :"برای رجین انتخاب‌شده بستهٔ قابل سفارش وجود ندارد.";
+      updateSelectedVariant(currentProduct);
+    }
+
+    async function openProductModal(id){
+      const product=products.find(x=>String(x.id)===String(id));if(!product)return;
+      currentProduct=product;
+      document.getElementById("modalIcon").textContent=product.icon;
+      document.getElementById("modalGame").textContent=product.category||product.game;
+      document.getElementById("modalTitle").textContent=product.name;
+      document.getElementById("modalDescription").textContent=product.description;
+      const status=document.getElementById("modalLoadStatus");
+      const addButton=document.getElementById("modalAddToCart");
+      addButton.disabled=true;
+      addButton.textContent="در حال آماده‌سازی…";
+      document.getElementById("modalAmount").innerHTML='<option>در حال دریافت بسته‌ها…</option>';
+      document.getElementById("modalRegionField").style.display="none";
+      status.textContent="در حال دریافت قیمت‌ها و اطلاعات محصول…";
+      const av=document.getElementById("modalAvailability");
+      av.textContent="در حال بررسی";
+      av.style.color="#e6a23c";
+      document.getElementById("modalPrice").textContent="در حال دریافت قیمت…";
+      modal.style.display="flex";
+      requestAnimationFrame(()=>modal.classList.add("active"));
+      document.body.style.overflow="hidden";
+      modalClose.focus();
+      try{
+        await loadProductDetails(product);
+        if(currentProduct!==product)return;
+        const needsRegion=product.regionChoices.length>1;
+        const prices=product.amounts.map(x=>Number(x.price)||0).filter(Boolean);
+        const min=prices.length?Math.min(...prices):0, max=prices.length?Math.max(...prices):0;
+        document.getElementById("modalPrice").textContent=needsRegion?"پس از انتخاب رجین":prices.length>1?`${min.toLocaleString("fa-IR")} تا ${max.toLocaleString("fa-IR")} تومان`:prices.length?formatToman(min):"—";
+        av.textContent=needsRegion?"منتظر انتخاب رجین":product.available?"موجود":"فعلاً بسته قابل قیمت‌گذاری ندارد";
+        av.style.color=needsRegion?"#e6a23c":product.available?"#42d99b":"#ff8585";
+        populateOrderSelectors(product);
+        status.textContent=product.partialRegionLoad
+          ?"فهرست رجین‌ها کامل دریافت نشد؛ برای جلوگیری از سفارش با انتخاب ناقص، ثبت سفارش غیرفعال است. پنجره را ببند و دوباره باز کن تا نسخه‌های ناموفق مجدداً دریافت شوند."
+          :needsRegion
+            ?"ابتدا رجین اکانت را انتخاب کن تا فقط بسته‌ها و قیمت همان رجین نمایش داده شود."
+            :product.available
+              ?`✓ ${product.amounts.length.toLocaleString("fa-IR")} بسته آماده انتخاب است.`
+              :"در حال حاضر بسته قابل قیمت‌گذاری برای این محصول موجود نیست.";
+        addButton.disabled=!!product.partialRegionLoad||!product.available||!product.amounts.length||(product.regionChoices.length>1&&!selectedRegion);
+        addButton.textContent=product.partialRegionLoad?"فهرست رجین‌ها ناقص است":needsRegion?"ابتدا انتخاب رجین":product.available?"افزودن به سبد خرید":"فعلاً قابل سفارش نیست";
+      }catch(error){
+        if(currentProduct!==product)return;
+        status.textContent=`دریافت اطلاعات ناموفق بود: ${safeText(error.message)} — برای تلاش دوباره پنجره را ببند و دوباره باز کن.`;
+        av.textContent="وضعیت نامشخص";
+        av.style.color="#e6a23c";
+        document.getElementById("modalPrice").textContent="—";
+        addButton.disabled=true;
+        addButton.textContent="اطلاعات محصول دریافت نشد";
+      }
+    }
+
+
+    function closeProductModal() {
+
+      modal.classList.remove("active");
+
+      setTimeout(() => {
+        modal.style.display = "none";
+        document.body.style.overflow = "";
+      }, 250);
+
+      currentProduct = null;
+
+    }
+
+
+    productsGrid.addEventListener("click", event => {
+      const favoriteButton=event.target.closest("[data-favorite]");
+      if(favoriteButton){event.preventDefault();event.stopPropagation();toggleFavorite(decodeURIComponent(favoriteButton.dataset.favorite));return;}
+      const detailsButton = event.target.closest("[data-details]");
+      const orderButton = event.target.closest("[data-order]");
+      if (detailsButton) { openProductModal(detailsButton.dataset.details); return; }
+      if (orderButton) { const product=products.find(item=>String(item.id)===String(orderButton.dataset.order));if(product)openProductOrder(product); }
+    });
+
+    document.getElementById("openLocalProfile").addEventListener("click",openLocalProfile);
+    document.getElementById("localProfileClose").addEventListener("click",closeLocalProfile);
+    document.getElementById("localProfileOverlay").addEventListener("click",e=>{if(e.target.id==="localProfileOverlay")closeLocalProfile();});
+    document.getElementById("saveLocalProfile").addEventListener("click",saveLocalProfileName);
+    document.getElementById("localProfileName").addEventListener("keydown",e=>{if(e.key==="Enter")saveLocalProfileName();});
+    document.getElementById("profileAllOrders").addEventListener("click",()=>{closeLocalProfile();openHistory();});
+    document.getElementById("profileFavorites").addEventListener("click",e=>{
+      const remove=e.target.closest("[data-remove-favorite]");if(remove){toggleFavorite(decodeURIComponent(remove.dataset.removeFavorite));return;}
+      const open=e.target.closest("[data-profile-product]");if(open){const id=decodeURIComponent(open.dataset.profileProduct);closeLocalProfile();openProductModal(id);}
+    });
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.getElementById("localProfileOverlay").classList.contains("show"))closeLocalProfile();});
+
+
+
+    modalClose.addEventListener("click", closeProductModal);
+
+    modal.addEventListener("click", event => {
+      if (event.target === modal) closeProductModal();
+    });
+
+    document.addEventListener("keydown", event => {
+
+      if (event.key === "Escape" && modal.classList.contains("active")) {
+        closeProductModal();
+      }
+
+    });
+
+    document.getElementById("modalAddToCart").addEventListener("click", addToCart);
+    document.getElementById("modalAmount").addEventListener("change",()=>{if(currentProduct)updateSelectedVariant(currentProduct);});
+    document.getElementById("modalRegion").addEventListener("change",handleModalRegionChange);
+    document.getElementById("cartFab").addEventListener("click",openCart);
+    document.getElementById("navCart").addEventListener("click",openCart);
+    document.getElementById("cartClose").addEventListener("click",closeCart);
+    document.getElementById("cartCheckout").addEventListener("click",openCheckout);
+    document.getElementById("cartClear").addEventListener("click",()=>{cartItem=null;renderCart();});
+    document.getElementById("checkoutClose").addEventListener("click",closeCheckout);
+    document.getElementById("prepareOrderBtn").addEventListener("click",prepareOrder);
+    document.querySelectorAll('input[name="izPaymentMethod"]').forEach(x=>x.addEventListener("change",renderPaymentInfo));
+    document.getElementById("cryptoCurrency").addEventListener("change",renderPaymentInfo);
+    document.getElementById("paymentStep").addEventListener("click",async event=>{const b=event.target.closest("[data-copy-pay]");if(b){try{await navigator.clipboard.writeText(b.dataset.copyPay);alert("اطلاعات پرداخت کپی شد ✓");}catch(_){alert("کپی خودکار توسط مرورگر مسدود شد.");}}});
+    document.getElementById("orderTrackForm").addEventListener("submit",lookupOrderStatus);
+    document.getElementById("checkoutCopyBtn").addEventListener("click",copyCheckoutSummary);
+    document.getElementById("checkoutOverlay").addEventListener("click",event=>{
+      if(event.target.id==="checkoutOverlay")closeCheckout();
+    });
+    document.addEventListener("keydown",event=>{
+      if(event.key==="Escape" && document.getElementById("checkoutOverlay").classList.contains("show"))closeCheckout();
+    });
+
+    document.getElementById("applyDiscountBtn").addEventListener("click",applyDiscount);
+    document.getElementById("discountCodeInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();applyDiscount();}});
+    document.getElementById("cartHistoryBtn").addEventListener("click",openHistory);
+    document.getElementById("historyClose").addEventListener("click",closeHistory);
+    document.getElementById("historyOverlay").addEventListener("click",e=>{if(e.target.id==="historyOverlay")closeHistory();});
+    document.getElementById("historyClearBtn").addEventListener("click",()=>{if(confirm("تاریخچه سفارش‌های محلی پاک شود؟")){localStorage.removeItem(STORAGE_KEYS.orders);renderHistory();}});
+    document.getElementById("receiptClose").addEventListener("click",closeReceipt);
+    document.getElementById("receiptOverlay").addEventListener("click",e=>{if(e.target.id==="receiptOverlay")closeReceipt();});
+    document.getElementById("receiptCopyBtn").addEventListener("click",copyReceipt);
+    document.getElementById("receiptHistoryBtn").addEventListener("click",()=>{closeReceipt();openHistory();});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(document.getElementById("historyOverlay").classList.contains("show"))closeHistory();if(document.getElementById("receiptOverlay").classList.contains("show"))closeReceipt();}});
+
+    restoreCart();
+    restoreSettings();
+    renderLocalProfile();
+    setFilter(activeFilter);
+    renderCart();
+    loadItemzoneCatalog();
+
+
+    /* =========================================
+       9. FAQ ACCORDION
+    ========================================= */
+
+    document.querySelectorAll(".faq-question").forEach(question => {
+
+      question.addEventListener("click", () => {
+
+        const item = question.closest(".faq-item");
+        const answer = item.querySelector(".faq-answer");
+        const isOpen = item.classList.contains("open");
+
+        document.querySelectorAll(".faq-item").forEach(otherItem => {
+
+          otherItem.classList.remove("open");
+
+          const otherAnswer =
+            otherItem.querySelector(".faq-answer");
+
+          otherAnswer.style.maxHeight = null;
+
+          otherItem.querySelector(".faq-question")
+            .setAttribute("aria-expanded", "false");
+
+        });
+
+        if (!isOpen) {
+
+          item.classList.add("open");
+
+          answer.style.maxHeight =
+            answer.scrollHeight + "px";
+
+          question.setAttribute("aria-expanded", "true");
+
+        }
+
+      });
+
+    });
+
+
+    /* =========================================
+       10. MOBILE NAVIGATION
+    ========================================= */
+
+    const menuToggle = document.getElementById("menuToggle");
+    const navLinks = document.getElementById("navLinks");
+
+    function closeMenu() {
+
+      navLinks.classList.remove("open");
+
+      menuToggle.setAttribute("aria-expanded", "false");
+
+      menuToggle.textContent = "☰";
+
+    }
+
+    menuToggle.addEventListener("click", () => {
+
+      const isOpen = navLinks.classList.toggle("open");
+
+      menuToggle.setAttribute("aria-expanded", String(isOpen));
+
+      menuToggle.textContent = isOpen ? "×" : "☰";
+
+    });
+
+    navLinks.querySelectorAll("a").forEach(link => {
+
+      link.addEventListener("click", closeMenu);
+
+    });
+
+    document.addEventListener("click", event => {
+
+      if (
+        !navLinks.contains(event.target) &&
+        !menuToggle.contains(event.target)
+      ) {
+        closeMenu();
+      }
+
+    });
+
+
+    /* =========================================
+       11. FOOTER GAME FILTERS
+    ========================================= */
+
+    document.querySelectorAll("[data-footer-game]").forEach(link => {
+
+      link.addEventListener("click", () => {
+
+        setFilter(link.dataset.footerGame);
+
+      });
+
+    });
+
+
+    /* =========================================
+       12. SCROLL REVEAL
+    ========================================= */
+
+    const revealElements = document.querySelectorAll(".reveal");
+
+    if ("IntersectionObserver" in window) {
+
+      const revealObserver = new IntersectionObserver(entries => {
+
+        entries.forEach(entry => {
+
+          if (entry.isIntersecting) {
+
+            entry.target.classList.add("visible");
+
+            revealObserver.unobserve(entry.target);
+
+          }
+
+        });
+
+      }, {
+        threshold: 0.12
+      });
+
+      revealElements.forEach(element => {
+        revealObserver.observe(element);
+      });
+
+    } else {
+
+      revealElements.forEach(element => {
+        element.classList.add("visible");
+      });
+
+    }
+
+
+    /* =========================================
+       13. BACK TO TOP
+    ========================================= */
+
+    const backTop = document.getElementById("backTop");
+
+    window.addEventListener("scroll", () => {
+
+      backTop.classList.toggle(
+        "show",
+        window.scrollY > 500
+      );
+
+    }, { passive: true });
+
+    backTop.addEventListener("click", () => {
+
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+      });
+
+    });
+
+
+    /* =========================================
+       14. MULTI-PAGE NAVIGATION
+    ========================================= */
+    let izInitialPageReady=false;
+    function setActivePage(page, updateHash = true) {
+      const isNavigation=izInitialPageReady && updateHash;
+      const applyPage=()=>{
+      document.querySelectorAll("main section[data-page]").forEach(section => {
+        section.classList.toggle("page-hidden", section.dataset.page !== page);
+      });
+      document.querySelectorAll("[data-page-link]").forEach(link => {
+        link.classList.toggle("active", link.dataset.pageLink === page);
+      });
+      document.getElementById("navLinks").classList.remove("open");
+      const menuToggle = document.getElementById("menuToggle");
+      if (menuToggle) menuToggle.setAttribute("aria-expanded", "false");
+      if (updateHash) {
+        const pageTargets = { home: "home", products: "products", tracking: "track-order", installments: "installments", info: "about" };
+        history.replaceState(null, "", "#" + pageTargets[page]);
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      animateActivePage(page);
+      };
+      if(isNavigation && window.izShowPageLoader){
+        window.izShowPageLoader().then(applyPage);
+      }else{
+        applyPage();
+      }
+    }
+
+    document.querySelectorAll("[data-page-link]").forEach(link => {
+      link.addEventListener("click", event => {
+        event.preventDefault();
+        setActivePage(link.dataset.pageLink);
+      });
+    });
+    document.querySelectorAll("[data-donation-link]").forEach(link=>{
+      link.addEventListener("click",event=>{
+        event.preventDefault();setActivePage("home",false);
+        requestAnimationFrame(()=>document.getElementById("donation").scrollIntoView({behavior:"smooth",block:"center"}));closeMenu();
+      });
+    });
+
+    // لینک‌های داخلی و فوتر هم صفحه مقصد مناسب را باز می‌کنند.
+    document.querySelectorAll('a[href^="#"]:not([data-page-link])').forEach(link => {
+      link.addEventListener("click", event => {
+        const target = document.querySelector(link.getAttribute("href"));
+        if (!target || !target.dataset.page) return;
+        event.preventDefault();
+        setActivePage(target.dataset.page);
+        if (link.dataset.footerGame) {
+          setFilter(link.dataset.footerGame);
+        }
+      });
+    });
+
+    /* =========================================
+       15. NAVIGATION ACTIVE STATE
+    ========================================= */
+
+    // فعال‌سازی صفحه پیش‌فرض بر اساس آدرس، با صفحه خانه به‌عنوان حالت امن.
+    const initialHash = window.location.hash;
+    const initialSection = initialHash ? document.querySelector(initialHash) : null;
+    setActivePage(initialSection?.dataset.page || "home", false);
+    izInitialPageReady=true;
+
+
+
+    /* =========================================
+       ITEMZONE MICRO UX — PAGE ANIMATION + FIRST VISIT GUIDE
+    ========================================= */
+    (() => {
+      const guide = document.getElementById("izGuide");
+      const guideText = document.getElementById("izGuideText");
+      const guideClose = document.getElementById("izGuideClose");
+      const guideMessages = {
+        home: "به ITEMZONE خوش اومدی! از این بخش می‌تونی دسته‌بندی خدمات رو ببینی: شارژ بازی، گیم‌کوین، گیفت‌کارت، اشتراک و اپلیکیشن. یکی رو انتخاب کن تا محصولات همون دسته برات نمایش داده بشن. بخش رضایت کاربران و راه‌های ارتباطی هم پایین همین صفحه قرار دارن.",
+        products: "اینجا کاتالوگ محصولات ITEMZONE قرار داره. از فیلترهای دسته‌بندی یا جست‌وجو استفاده کن، محصولت رو باز کن و بسته‌های قابل‌فروش، قیمت، فیلدهای لازم بازیکن و در صورت نیاز سرور یا ریجن رو بررسی کن. اطلاعات بسته‌ها هنگام بازکردن محصول دریافت می‌شن.",
+        installments: "این بخش برای معرفی پرداخت اقساطی در نظر گرفته شده. شرایط و فعال‌بودن هر سرویس باید پیش از خرید از ارائه‌دهنده بررسی بشه؛ نمایش نام سرویس به‌تنهایی به معنی فعال‌بودن همکاری یا تأیید اعتبار خرید نیست.",
+        info: "در این قسمت با ITEMZONE آشنا می‌شی و می‌تونی پاسخ پرسش‌های متداول، توضیحات خدمات و راه‌های پشتیبانی رو پیدا کنی. اگر برای ثبت سفارش به راهنمایی نیاز داشتی، اول محصول و بسته موردنظرت رو انتخاب کن تا اطلاعات درست سفارش مشخص بشه."
+      };
+      let typingTimer = null;
+
+      function showGuide(page){
+        if(!guide || !guideMessages[page]) return;
+        let seen = [];
+        try{ seen = JSON.parse(localStorage.getItem("itemzone_seen_guides_v2") || "[]"); }catch(_){ seen=[]; }
+        if(seen.includes(page)) return;
+        seen.push(page);
+        try{ localStorage.setItem("itemzone_seen_guides_v2", JSON.stringify(seen)); }catch(_){ }
+
+        clearInterval(typingTimer);
+        guideText.textContent = "";
+        guide.classList.add("show");
+        guide.setAttribute("aria-hidden","false");
+        const msg = guideMessages[page];
+        let i=0;
+        typingTimer=setInterval(()=>{
+          guideText.textContent += msg[i++] || "";
+          if(i>msg.length){clearInterval(typingTimer);guideClose.focus();}
+        }, 22);
+      }
+
+      guideClose?.addEventListener("click",()=>{
+        clearInterval(typingTimer);
+        guide.classList.remove("show");
+        guide.setAttribute("aria-hidden","true");
+      });
+      guide?.addEventListener("click",e=>{if(e.target===guide)guideClose.click();});
+      document.addEventListener("keydown",e=>{if(e.key==="Escape" && guide?.classList.contains("show"))guideClose.click();});
+
+      window.izShowGuide = showGuide;
+    })();
+
+    function animateActivePage(page){
+      document.querySelectorAll("main section[data-page]").forEach(section=>section.classList.remove("page-enter"));
+      requestAnimationFrame(()=>{
+        const first=document.querySelector(`main section[data-page="${page}"]:not(.page-hidden)`);
+        if(first){void first.offsetWidth;first.classList.add("page-enter");}
+      });
+      if(window.izShowGuide) setTimeout(()=>window.izShowGuide(page), 380);
+    }
+
+    /* =========================================
+       CINEMATIC PAGE LOADER
+    ========================================= */
+    (()=>{
+      const loader=document.getElementById("izLoader");
+      let firstLoad=true;
+      function showLoader(duration=2200){
+        if(!loader)return Promise.resolve();
+        loader.classList.remove("hide");
+        document.body.classList.add("iz-loading");
+        return new Promise(resolve=>setTimeout(()=>{loader.classList.add("hide");document.body.classList.remove("iz-loading");resolve();},duration));
+      }
+      window.izPageLoad=async()=>{if(firstLoad){firstLoad=false;await showLoader(2250);}};
+      window.addEventListener("load",()=>{window.izPageLoad?.();});
+      setTimeout(()=>{if(loader&&!loader.classList.contains("hide")){loader.classList.add("hide");document.body.classList.remove("iz-loading");firstLoad=false;}},5200);
+      window.izShowPageLoader=()=>showLoader(1850);
+    })();
+
+    /* =========================================
+       15. INITIALIZE
+    ========================================= */
+
+    document.title = CONFIG.siteName + " | آیتم زون";
+
+    document.getElementById("currentYear").textContent =
+      new Date().getFullYear();
+
+    renderProducts();
+
+  
+    /* =========================================
+       CLICK SOUND — works after first user gesture
+       iOS/Safari require audio playback to be initiated by a user action.
+    ========================================= */
+    (() => {
+      const clickSoundUrl = "https://dl.sedatoseda.com/sound/Mouse-Click%20(1).mp3";
+      let clickAudio = null;
+      let audioReady = false;
+
+      function playSiteClick() {
+        try {
+          if (!clickAudio) {
+            clickAudio = new Audio(clickSoundUrl);
+            clickAudio.preload = "auto";
+            clickAudio.volume = 0.32;
+          }
+          clickAudio.pause();
+          clickAudio.currentTime = 0;
+          const playback = clickAudio.play();
+          if (playback && typeof playback.then === "function") {
+            playback.then(() => { audioReady = true; }).catch(() => {
+              // Browser/network/autoplay restrictions may block playback.
+            });
+          }
+        } catch (_) {
+          // Sound is decorative; never interrupt navigation or site controls.
+        }
+      }
+
+      document.addEventListener("click", (event) => {
+        if (event.detail === 0) return; // Ignore keyboard-generated activation.
+        playSiteClick();
+      }, { capture: true, passive: true });
+    })();
+
+</script>
+
+</body>
+</html>
++Number(x.usd||0).toFixed(6)+' — '+formatToman(x.price)+' — موجود':safeText(x.label)+' — ناموجود';
+        return '<option value="'+value+'" '+(available?"":"disabled ")+(selected?"selected":"")+'>'+label+'</option>';
+      }).join("");
+      const placeholder=availableCount
+        ?'<option value="" disabled '+(selectedOne?"":"selected")+'>بسته را انتخاب کن؛ موارد ناموجود قابل انتخاب نیستند</option>'
+        :'<option value="" selected disabled>تمام بسته‌های این محصول ناموجودند</option>';
+      amountSelect.innerHTML=placeholder+options;
       selectedAmount=amountSelect.value||"";
     }
     function populateOrderSelectors(product){
