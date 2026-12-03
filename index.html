@@ -3270,13 +3270,17 @@
     function restoreCart(){try{pendingCartRestore=JSON.parse(localStorage.getItem(STORAGE_KEYS.cart)||"null");}catch(_){pendingCartRestore=null;}}
     async function restoreSavedCart(){
       if(!pendingCartRestore||!products.length||cartItem)return;
-      const raw=pendingCartRestore,product=products.find(x=>String(x.id)===String(raw.productId));
+      const raw=pendingCartRestore,legacyIds=new Set([raw.productId,raw.variantCode].filter(Boolean).map(String));
+      const product=products.find(x=>String(x.id)===String(raw.productId)||x.variants.some(v=>legacyIds.has(String(v.code))));
       if(!product){pendingCartRestore=null;return;}
       try{
         await loadProductDetails(product);
+        // Do not restore a cart against an incomplete regional catalogue.
+        if(product.partialRegionLoad)return;
+        const preferredCode=String(raw.variantCode||raw.productId||"");
         const choice=product.regionChoices.find(x=>x.key===raw.regionKey||x.value===raw.regionKey)
-          ||product.regionChoices.find(x=>x.variantCode===raw.variantCode);
-        const variant=product.variants.find(x=>x.code===(choice?.gameCode||raw.variantCode))||product.variants.find(x=>x.detailsLoaded);
+          ||product.regionChoices.find(x=>x.variantCode===preferredCode||x.gameCode===preferredCode);
+        const variant=product.variants.find(x=>x.code===(choice?.gameCode||preferredCode))||product.variants.find(x=>x.detailsLoaded);
         if(!variant){pendingCartRestore=null;return;}
         applyProductRegion(product,choice||{gameCode:variant.code});
         const amount=variant.amounts.find(x=>x.value===raw.amountValue);if(!amount){pendingCartRestore=null;return;}
@@ -3351,6 +3355,7 @@
     function addToCart(){
       if(!currentProduct)return;
       if(cartItem){showCartError("سبد خرید فقط ظرفیت یک محصول را دارد. ابتدا محصول فعلی را حذف کن، سپس محصول جدید را اضافه کن.");openCart();return;}
+      if(currentProduct.partialRegionLoad){showCartError("فهرست رجین‌های این محصول کامل دریافت نشده است؛ پنجره را ببند و دوباره باز کن تا نسخه‌های ناموفق دوباره بررسی شوند.");return;}
       const region=currentProduct.regionChoices?.length?currentProduct.regionChoices.find(x=>x.key===selectedRegion):noServerOption;
       if(currentProduct.regionChoices?.length&&!region){showCartError("ابتدا رجین یا سرور اکانت را انتخاب کن.");return;}
       const variant=region?currentProduct.variants.find(x=>x.code===region.gameCode):currentProduct.activeVariant||currentProduct.variants[0];
@@ -4080,32 +4085,34 @@
       }
     }
 
+    // Full region words may be removed from display names. Short abbreviations
+    // are only considered in machine codes; never strip words such as "Us" in "Among Us".
     const GAME_REGION_SUFFIXES=[
-      {label:"گلوبال",re:/(?:^|[\s_\-–—(\[])(?:global|worldwide|international|glb|گلوبال)\s*[)\]]*$/i},
-      {label:"خاورمیانه",re:/(?:^|[\s_\-–—(\[])(?:middle\s*east|mena|me|میدل\s*ایست|خاورمیانه)\s*[)\]]*$/i},
-      {label:"اروپا",re:/(?:^|[\s_\-–—(\[])(?:europe|eu|اروپا)\s*[)\]]*$/i},
-      {label:"آمریکای شمالی",re:/(?:^|[\s_\-–—(\[])(?:north\s*america|na|usa|us|آمریکای\s*شمالی)\s*[)\]]*$/i},
-      {label:"آمریکای جنوبی",re:/(?:^|[\s_\-–—(\[])(?:south\s*america|latam|sa|آمریکای\s*جنوبی)\s*[)\]]*$/i},
-      {label:"هند",re:/(?:^|[\s_\-–—(\[])(?:india|indian|in|هند)\s*[)\]]*$/i},
-      {label:"ترکیه",re:/(?:^|[\s_\-–—(\[])(?:turkey|turkiye|tr|ترکیه)\s*[)\]]*$/i},
-      {label:"اندونزی",re:/(?:^|[\s_\-–—(\[])(?:indonesia|id|اندونزی)\s*[)\]]*$/i},
-      {label:"ویتنام",re:/(?:^|[\s_\-–—(\[])(?:vietnam|vn|ویتنام)\s*[)\]]*$/i},
-      {label:"تایلند",re:/(?:^|[\s_\-–—(\[])(?:thailand|th|تایلند)\s*[)\]]*$/i},
-      {label:"ژاپن",re:/(?:^|[\s_\-–—(\[])(?:japan|jp|ژاپن)\s*[)\]]*$/i},
-      {label:"کره",re:/(?:^|[\s_\-–—(\[])(?:korea|kr|کره)\s*[)\]]*$/i},
-      {label:"تایوان",re:/(?:^|[\s_\-–—(\[])(?:taiwan|tw|تایوان)\s*[)\]]*$/i},
-      {label:"روسیه",re:/(?:^|[\s_\-–—(\[])(?:russia|ru|روسیه)\s*[)\]]*$/i}
+      {label:"گلوبال",nameRe:/(?:^|[\s_\-–—(\[])(?:global|worldwide|international|گلوبال)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:global|worldwide|international|glb|گلوبال)\s*[)\]]*$/i},
+      {label:"خاورمیانه",nameRe:/(?:^|[\s_\-–—(\[])(?:middle\s*east|mena|میدل\s*ایست|خاورمیانه)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:middle\s*east|mena|me|میدل\s*ایست|خاورمیانه)\s*[)\]]*$/i},
+      {label:"اروپا",nameRe:/(?:^|[\s_\-–—(\[])(?:europe|اروپا)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:europe|eu|اروپا)\s*[)\]]*$/i},
+      {label:"آمریکای شمالی",nameRe:/(?:^|[\s_\-–—(\[])(?:north\s*america|usa|آمریکای\s*شمالی)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:north\s*america|na|usa|us|آمریکای\s*شمالی)\s*[)\]]*$/i},
+      {label:"آمریکای جنوبی",nameRe:/(?:^|[\s_\-–—(\[])(?:south\s*america|latam|آمریکای\s*جنوبی)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:south\s*america|latam|sa|آمریکای\s*جنوبی)\s*[)\]]*$/i},
+      {label:"هند",nameRe:/(?:^|[\s_\-–—(\[])(?:india|indian|هند)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:india|indian|in|هند)\s*[)\]]*$/i},
+      {label:"ترکیه",nameRe:/(?:^|[\s_\-–—(\[])(?:turkey|turkiye|ترکیه)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:turkey|turkiye|tr|ترکیه)\s*[)\]]*$/i},
+      {label:"اندونزی",nameRe:/(?:^|[\s_\-–—(\[])(?:indonesia|اندونزی)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:indonesia|id|اندونزی)\s*[)\]]*$/i},
+      {label:"ویتنام",nameRe:/(?:^|[\s_\-–—(\[])(?:vietnam|ویتنام)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:vietnam|vn|ویتنام)\s*[)\]]*$/i},
+      {label:"تایلند",nameRe:/(?:^|[\s_\-–—(\[])(?:thailand|تایلند)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:thailand|th|تایلند)\s*[)\]]*$/i},
+      {label:"ژاپن",nameRe:/(?:^|[\s_\-–—(\[])(?:japan|ژاپن)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:japan|jp|ژاپن)\s*[)\]]*$/i},
+      {label:"کره",nameRe:/(?:^|[\s_\-–—(\[])(?:korea|کره)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:korea|kr|کره)\s*[)\]]*$/i},
+      {label:"تایوان",nameRe:/(?:^|[\s_\-–—(\[])(?:taiwan|تایوان)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:taiwan|tw|تایوان)\s*[)\]]*$/i},
+      {label:"روسیه",nameRe:/(?:^|[\s_\-–—(\[])(?:russia|روسیه)\s*[)\]]*$/i,codeRe:/(?:^|[\s_\-–—(\[])(?:russia|ru|روسیه)\s*[)\]]*$/i}
     ];
-    function getRegionSuffix(value){
-      const text=String(value||"").trim();
-      for(const item of GAME_REGION_SUFFIXES){const match=text.match(item.re);if(match)return {label:item.label,matched:match[0]};}
+    function getRegionSuffix(value,source="name"){
+      const valueText=String(value||"").trim();
+      for(const item of GAME_REGION_SUFFIXES){const match=valueText.match(source==="code"?item.codeRe:item.nameRe);if(match)return {label:item.label,matched:match[0]};}
       return null;
     }
     function gameFamilyInfo(row){
       const rawName=gameNameOf(row);
       const metadata=row.region_name??row.region??row.server_name??row.country??row.region_code??"";
       const metadataLabel=typeof metadata==="object"?(metadata.name_fa||metadata.name||metadata.label||metadata.code||metadata.id||""):metadata;
-      const nameSuffix=getRegionSuffix(rawName),codeSuffix=getRegionSuffix(gameCodeOf(row));
+      const nameSuffix=getRegionSuffix(rawName,"name"),codeSuffix=getRegionSuffix(gameCodeOf(row),"code");
       const regionLabel=String(metadataLabel||"").trim()||nameSuffix?.label||codeSuffix?.label||"";
       let baseName=rawName;
       if(nameSuffix)baseName=rawName.slice(0,rawName.length-nameSuffix.matched.length).replace(/[\s_\-–—:|([{]+$/,"").trim();
@@ -4124,7 +4131,8 @@
         const info=gameFamilyInfo(row),shelf=String(row.shelf||"").toLowerCase(),delivery=String(row.delivery||"unknown").toLowerCase();
         const familyKey=[category.key,shelf,delivery,normalizeGameFamilyKey(info.baseName)].join("|");
         if(!map.has(familyKey))map.set(familyKey,{
-          id:"family_"+category.key+"_"+code,code,game:info.baseName,name:info.baseName,
+          // Stable across API row ordering and unique across category/shelf/delivery families.
+          id:"family_"+familyKey.split("|").map(part=>encodeURIComponent(part)).join("__"),familyKey,code,game:info.baseName,name:info.baseName,
           description:"برای مشاهده بسته‌ها، رجین و قیمت هر نسخه را انتخاب کن.",
           image:row.image||row.image_url||row.icon||"",icon:gameIconOf(row),
           available:true,featured:false,popular:false,apiBacked:true,catalogueLoaded:false,
@@ -4281,7 +4289,9 @@
       product.catalogueTotal=product.variants.reduce((sum,v)=>sum+(v.catalogueTotal||0),0);
       const allPrices=product.variants.flatMap(v=>(v.amounts||[]).map(a=>Number(a.price)||0)).filter(Boolean);
       product.minPrice=allPrices.length?Math.min(...allPrices):0;product.maxPrice=allPrices.length?Math.max(...allPrices):0;
-      product.catalogueLoaded=true;product.requiresServer=choices.length>0;
+      product.partialRegionLoad=loaded<total;
+      // Failed variants remain retryable when the customer closes and reopens this modal.
+      product.catalogueLoaded=!product.partialRegionLoad;product.requiresServer=choices.length>0;
       const first=choices.length===1?choices[0]:null;
       const initial=applyProductRegion(product,first||{gameCode:product.variants.find(v=>v.detailsLoaded)?.code});
       // The catalogue card reflects the whole family; the order modal switches availability to the chosen variant.
@@ -4293,7 +4303,6 @@
           ?"این محصول به اطلاعات بازیکن نیاز دارد؛ مشخصات را هنگام ثبت سفارش وارد کن."
           :choices.length?"برای این محصول سرور یا منطقهٔ اکانت را انتخاب کن."
           :"بسته‌های قابل سفارش این محصول آماده انتخاب هستند.";
-      product.partialRegionLoad=loaded<total;
       return product;
     }
 
@@ -4346,7 +4355,20 @@
 
     });
 
-    function getFavorites(){try{const v=JSON.parse(localStorage.getItem(STORAGE_KEYS.favorites)||"[]");return Array.isArray(v)?v.map(String):[];}catch(_){return [];}}
+    function getFavorites(){
+      try{
+        const stored=JSON.parse(localStorage.getItem(STORAGE_KEYS.favorites)||"[]");
+        const values=Array.isArray(stored)?stored.map(String):[];
+        if(!products.length)return values;
+        // Migrate older favorites saved under the pre-grouping game-code IDs.
+        const migrated=[...new Set(values.map(id=>{
+          const match=products.find(p=>String(p.id)===id||p.variants.some(v=>String(v.code)===id));
+          return match?String(match.id):id;
+        }))];
+        if(JSON.stringify(migrated)!==JSON.stringify(values))localStorage.setItem(STORAGE_KEYS.favorites,JSON.stringify(migrated));
+        return migrated;
+      }catch(_){return [];}
+    }
     function isFavorite(id){return getFavorites().includes(String(id));}
     function toggleFavorite(id){const set=new Set(getFavorites());if(set.has(String(id)))set.delete(String(id));else set.add(String(id));try{localStorage.setItem(STORAGE_KEYS.favorites,JSON.stringify([...set]));}catch(_){}renderProducts();renderLocalProfile();}
     function getLocalProfile(){try{return JSON.parse(localStorage.getItem(STORAGE_KEYS.profile)||"{}");}catch(_){return {};}}
@@ -4457,7 +4479,7 @@
       selectedAmount=document.getElementById("modalAmount").value;
       const amount=product.amounts.find(x=>x.value===selectedAmount);
       document.getElementById("selectedVariantPrice").textContent=amount?formatToman(amount.price)+"  |  $"+Number(amount.usd||0).toFixed(6):"—";
-      document.getElementById("modalAddToCart").disabled=!product.available||!amount||(choices.length>1&&!selectedRegion);
+      document.getElementById("modalAddToCart").disabled=!!product.partialRegionLoad||!product.available||!amount||(choices.length>1&&!selectedRegion);
     }
     function handleModalRegionChange(){
       if(!currentProduct)return;
@@ -4471,9 +4493,11 @@
       const av=document.getElementById("modalAvailability");
       av.textContent=currentProduct.available?"موجود":"برای این رجین بسته‌ای قابل سفارش نیست";
       av.style.color=currentProduct.available?"#42d99b":"#ff8585";
-      document.getElementById("modalLoadStatus").textContent=currentProduct.available
-        ?"✓ "+currentProduct.amounts.length.toLocaleString("fa-IR")+" بسته برای "+choice.label+" آماده انتخاب است."
-        :"برای رجین انتخاب‌شده بستهٔ قابل سفارش وجود ندارد.";
+      document.getElementById("modalLoadStatus").textContent=currentProduct.partialRegionLoad
+        ?"فهرست رجین‌ها کامل دریافت نشده؛ پنجره را ببند و دوباره باز کن تا نسخه‌های ناموفق دوباره بررسی شوند."
+        :currentProduct.available
+          ?"✓ "+currentProduct.amounts.length.toLocaleString("fa-IR")+" بسته برای "+choice.label+" آماده انتخاب است."
+          :"برای رجین انتخاب‌شده بستهٔ قابل سفارش وجود ندارد.";
       updateSelectedVariant(currentProduct);
     }
 
@@ -4509,13 +4533,15 @@
         av.textContent=needsRegion?"منتظر انتخاب رجین":product.available?"موجود":"فعلاً بسته قابل قیمت‌گذاری ندارد";
         av.style.color=needsRegion?"#e6a23c":product.available?"#42d99b":"#ff8585";
         populateOrderSelectors(product);
-        status.textContent=needsRegion
-          ?"ابتدا رجین اکانت را انتخاب کن تا فقط بسته‌ها و قیمت همان رجین نمایش داده شود."
-          :product.available
-            ?`✓ ${product.amounts.length.toLocaleString("fa-IR")} بسته آماده انتخاب است.${product.partialRegionLoad?" بعضی رجین‌ها به‌دلیل خطای موقت API بارگذاری نشدند.":""}`
-            :"در حال حاضر بسته قابل قیمت‌گذاری برای این محصول موجود نیست.";
-        addButton.disabled=!product.available||!product.amounts.length||(product.regionChoices.length>1&&!selectedRegion);
-        addButton.textContent=needsRegion?"ابتدا انتخاب رجین":product.available?"افزودن به سبد خرید":"فعلاً قابل سفارش نیست";
+        status.textContent=product.partialRegionLoad
+          ?"فهرست رجین‌ها کامل دریافت نشد؛ برای جلوگیری از سفارش با انتخاب ناقص، ثبت سفارش غیرفعال است. پنجره را ببند و دوباره باز کن تا نسخه‌های ناموفق مجدداً دریافت شوند."
+          :needsRegion
+            ?"ابتدا رجین اکانت را انتخاب کن تا فقط بسته‌ها و قیمت همان رجین نمایش داده شود."
+            :product.available
+              ?`✓ ${product.amounts.length.toLocaleString("fa-IR")} بسته آماده انتخاب است.`
+              :"در حال حاضر بسته قابل قیمت‌گذاری برای این محصول موجود نیست.";
+        addButton.disabled=!!product.partialRegionLoad||!product.available||!product.amounts.length||(product.regionChoices.length>1&&!selectedRegion);
+        addButton.textContent=product.partialRegionLoad?"فهرست رجین‌ها ناقص است":needsRegion?"ابتدا انتخاب رجین":product.available?"افزودن به سبد خرید":"فعلاً قابل سفارش نیست";
       }catch(error){
         if(currentProduct!==product)return;
         status.textContent=`دریافت اطلاعات ناموفق بود: ${safeText(error.message)} — برای تلاش دوباره پنجره را ببند و دوباره باز کن.`;
