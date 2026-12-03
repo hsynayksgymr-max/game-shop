@@ -2196,7 +2196,20 @@
     .iz-track-data b{display:block;margin-top:4px;color:#eee;font-size:11px;overflow-wrap:anywhere}
     @media(max-width:560px){.iz-tracking-input-row{flex-direction:column}.iz-tracking-input-row .btn{width:100%}.iz-track-data{grid-template-columns:1fr}.iz-track-result{padding:14px}}
 
-  </style>
+  
+.iz-payment-step{margin:20px 0;padding:19px;border:1px solid rgba(242,44,57,.28);border-radius:18px;background:linear-gradient(145deg,rgba(242,44,57,.07),rgba(14,15,19,.96))}
+.iz-payment-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}.iz-payment-number{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:rgba(242,44,57,.15);border:1px solid rgba(242,44,57,.35);color:#ff6876;font-weight:900}.iz-payment-head h3{margin:0;color:#fff;font-size:16px}.iz-payment-head p{margin:3px 0 0;color:#999;font-size:11px}
+.iz-payment-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.iz-pay-option{display:flex;align-items:center;gap:9px;min-height:60px;padding:12px;border:1px solid #33343b;border-radius:13px;background:#111217;cursor:pointer}.iz-pay-option:has(input:checked){border-color:#f04454;background:rgba(240,48,66,.11);box-shadow:0 0 0 1px rgba(240,48,66,.18)}.iz-pay-option input{width:17px;height:17px;accent-color:#f04454}.iz-pay-option strong{display:block;color:#f5f5f5;font-size:12px}.iz-pay-option small{display:block;color:#888;font-size:10px;margin-top:3px}
+.iz-pay-panel{padding:15px;border:1px solid #30313a;border-radius:14px;background:#0c0d12;margin-top:10px}.iz-pay-panel[hidden]{display:none}.iz-pay-panel label{display:block;color:#c9c9ce;font-size:12px;font-weight:700;margin-bottom:8px}.iz-pay-panel select{width:100%;max-width:320px;padding:11px 12px;border:1px solid #41434d;border-radius:10px;background:#15161d;color:#fff;font:inherit}
+.iz-pay-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}.iz-pay-cell{min-width:0;padding:10px;border:1px solid #262832;border-radius:10px;background:#13151b}.iz-pay-cell small{display:block;color:#8f929d;font-size:10px;margin-bottom:5px}.iz-pay-cell strong{display:block;color:#f4f4f7;font-size:12px;overflow-wrap:anywhere}
+.iz-pay-address{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;padding:12px;border-radius:11px;background:#161821;border:1px dashed #555}.iz-pay-address code{direction:ltr;text-align:left;overflow-wrap:anywhere;flex:1;color:#fff;font-size:11px;user-select:all}.iz-copy-pay{border:1px solid #454956;background:#222631;color:#fff;border-radius:8px;padding:7px 10px;font:inherit;font-size:11px;cursor:pointer}
+.iz-pay-warning{margin-top:11px;padding:11px 12px;border-radius:10px;background:rgba(240,166,43,.09);border:1px solid rgba(240,166,43,.28);color:#f4c778;font-size:11px;line-height:2}.iz-pay-notes{margin:10px 0 0;padding:0 18px 0 0;color:#aaa;font-size:10px;line-height:2.1}.iz-pay-provider{font-size:11px;color:#aaa;margin:8px 0}.iz-pay-provider a{color:#ff7f88;text-decoration:none}
+.iz-legal-list{display:grid;gap:10px;margin-top:15px;padding-top:14px;border-top:1px solid #2a2b33}.iz-legal-item{display:flex;align-items:flex-start;gap:9px;color:#c4c5cb;font-size:11px;line-height:2;cursor:pointer}.iz-legal-item input{width:16px;height:16px;flex:0 0 auto;margin:4px 0 0;accent-color:#e83e50}
+.iz-id-validation{display:none;margin:8px 0;padding:8px 10px;border-radius:9px;font-size:11px;font-weight:700;line-height:1.8}.iz-id-validation.checking,.iz-id-validation.error{display:block;background:rgba(240,179,52,.09);color:#f2c56c;border:1px solid rgba(240,179,52,.25)}.iz-id-validation.valid{display:block;background:rgba(39,201,133,.09);color:#4ee0a4;border:1px solid rgba(39,201,133,.3)}.iz-id-validation.invalid{display:block;background:rgba(242,44,57,.09);color:#ff737f;border:1px solid rgba(242,44,57,.32)}
+.iz-receipt-payment{grid-column:1/-1;border:1px solid rgba(242,44,57,.24);border-radius:12px;background:rgba(242,44,57,.045);padding:12px}.iz-receipt-payment strong{display:block;color:#fff;margin-bottom:8px}.iz-receipt-payment p{margin:7px 0;color:#aaa;font-size:11px;line-height:2}.iz-receipt-payment code{direction:ltr;display:block;overflow-wrap:anywhere;color:#f4f4f4;font-size:11px}
+@media(max-width:640px){.iz-payment-options{grid-template-columns:1fr}.iz-pay-grid{grid-template-columns:1fr}.iz-payment-step{padding:14px}}
+
+</style>
 </head>
 
 <body>
@@ -2933,6 +2946,7 @@
           <input id="playerIdInput" type="text" inputmode="text" autocomplete="off" maxlength="80" placeholder="مثلاً 123456789">
           <small>این شناسه را دقیقاً از داخل بازی وارد کن.</small>
         </label>
+        <div class="iz-id-validation" id="playerValidationStatus" aria-live="polite"></div>
         <label class="checkout-field checkout-field-full">
           <span>شماره موبایل فعال برای پیامک <b>*</b></span>
           <input id="customerPhoneInput" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="مثلاً 09123456789" required>
@@ -2947,6 +2961,27 @@
           <textarea id="orderNoteInput" maxlength="300" rows="3" placeholder="اگر نکته‌ای درباره سفارش داری بنویس..."></textarea>
         </label>
       </div>
+
+
+      <section class="iz-payment-step" id="paymentStep" aria-labelledby="paymentStepTitle">
+        <div class="iz-payment-head"><span class="iz-payment-number">۲</span><div><h3 id="paymentStepTitle">انتخاب روش پرداخت</h3><p>یکی از روش‌های زیر را برای تسویه سفارش انتخاب کن.</p></div></div>
+        <div class="iz-payment-options">
+          <label class="iz-pay-option"><input type="radio" name="izPaymentMethod" value="crypto"><span><strong>پرداخت رمزارزی</strong><small>تتر یا ترون</small></span></label>
+          <label class="iz-pay-option"><input type="radio" name="izPaymentMethod" value="card"><span><strong>کارت‌به‌کارت</strong><small>پرداخت ریالی</small></span></label>
+          <label class="iz-pay-option"><input type="radio" name="izPaymentMethod" value="iban"><span><strong>شبا‌به‌شبا</strong><small>پرداخت ریالی</small></span></label>
+        </div>
+        <div class="iz-pay-panel" id="cryptoPaymentPanel" hidden>
+          <label for="cryptoCurrency">انتخاب رمزارز</label>
+          <select id="cryptoCurrency"><option value="USDT">تتر (USDT)</option><option value="TRX">ترون (TRX)</option><option value="ETH" disabled>اتریوم (فعلاً غیرفعال)</option></select>
+          <div id="cryptoPaymentInfo"></div>
+        </div>
+        <div class="iz-pay-panel" id="bankPaymentPanel" hidden><div id="bankPaymentInfo"></div></div>
+        <div class="iz-legal-list">
+          <label class="iz-legal-item"><input type="checkbox" id="paymentLegalAccuracy"><span>آیدی بازیکن و اطلاعات پرداخت را بررسی کرده‌ام. مسئولیت آیدی اشتباه یا انتقال رمزارز با ارز، شبکه یا آدرس اشتباه را می‌پذیرم.</span></label>
+          <label class="iz-legal-item"><input type="checkbox" id="paymentLegalRefund"><span>می‌دانم پس از شارژ حساب یا انجام سفارش دیجیتال، امکان مرجوعی و بازگشت وجه وجود ندارد.</span></label>
+          <label class="iz-legal-item"><input type="checkbox" id="paymentLegalTransfer"><span>می‌پذیرم سفارش پس از بررسی و تأیید واریز توسط ادمین انجام می‌شود و در صورت واریزنکردن مبلغ، سفارش لغو خواهد شد.</span></label>
+        </div>
+      </section>
 
       <div class="checkout-warning">با ثبت سفارش، اطلاعات آن به سامانه ITEMZONE ارسال می‌شود. کد پیگیری پس از ثبت موفق نمایش داده می‌شود و می‌توانی از بخش «پیگیری سفارش» وضعیت را بررسی کنی.</div>
       <div class="checkout-actions">
@@ -3330,6 +3365,98 @@
       return [{key:"userid",label:"Player ID / UID",value,required:true}];
     }
 
+    let playerValidationTimer=null, playerValidationController=null, playerValidationSequence=0;
+    let playerValidationState="idle", playerValidationValue="";
+    function getPrimaryPlayerInput(){
+      const fields=[...document.querySelectorAll(".catalog-player-field")];
+      return fields.find(x=>/^(player_?id|playerid|userid|uid|account_?id|id)$/i.test(x.dataset.fieldKey||""))||fields.find(x=>x.required&&!/server|charname|nickname/i.test(x.dataset.fieldKey||""))||fields[0]||document.getElementById("playerIdInput");
+    }
+    function setPlayerValidation(state,message){
+      playerValidationState=state;const host=document.getElementById("playerValidationStatus");
+      if(host){host.className="iz-id-validation "+state;host.textContent=message||"";}
+    }
+    function resetPlayerValidation(){
+      clearTimeout(playerValidationTimer);if(playerValidationController)playerValidationController.abort();
+      playerValidationController=null;playerValidationSequence++;playerValidationState="idle";playerValidationValue="";
+      const host=document.getElementById("playerValidationStatus");if(host){host.className="iz-id-validation";host.textContent="";}
+    }
+    function attachPlayerValidation(){
+      const input=getPrimaryPlayerInput();if(!input||input.dataset.validationBound==="true")return;
+      input.dataset.validationBound="true";input.addEventListener("input",queuePlayerValidation);input.addEventListener("change",queuePlayerValidation);
+    }
+    function queuePlayerValidation(){
+      clearTimeout(playerValidationTimer);if(playerValidationController)playerValidationController.abort();
+      playerValidationController=null;playerValidationValue="";
+      const input=getPrimaryPlayerInput(),value=String(input?.value||"").trim();
+      if(!value){playerValidationState="idle";setPlayerValidation("","");return;}
+      if(value.length<3){playerValidationState="idle";setPlayerValidation("checking","شناسه را کامل وارد کن تا بررسی شود.");return;}
+      playerValidationState="checking";setPlayerValidation("checking","در حال بررسی شناسه با سرویس وریا...");
+      playerValidationTimer=setTimeout(()=>validatePlayerId(value),700);
+    }
+    async function validatePlayerId(value){
+      const seq=++playerValidationSequence,input=getPrimaryPlayerInput();
+      if(!cartItem||!input||String(input.value||"").trim()!==value)return;
+      const controller=new AbortController();playerValidationController=controller;
+      const fields=readPlayerFields(),body={game:String(cartItem.product.code||cartItem.product.id||""),player_id:value};
+      if(cartItem.product.requiresServer&&cartItem.region?.value!=null)body.server_id=String(cartItem.region.value);
+      const charField=fields.find(f=>/charname|character_?name|nickname/i.test(String(f.key||"")));if(charField?.value)body.charname=charField.value;
+      try{
+        const response=await fetch(CONFIG.apiBase+"/player/validate",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body),signal:controller.signal,cache:"no-store"});
+        let data={};try{data=await response.json();}catch(_){}
+        if(seq!==playerValidationSequence||String(getPrimaryPlayerInput()?.value||"").trim()!==value)return;
+        const code=String(data.error_code||data.error?.code||"").toUpperCase();
+        if(response.ok&&data.success===true){playerValidationState="valid";playerValidationValue=value;setPlayerValidation("valid","✓ تأیید شد؛ شناسه بازیکن معتبر است.");return;}
+        if(response.status===422||["INVALID_PLAYER","PLAYER_NOT_FOUND","INVALID_PLAYER_ID"].includes(code)){playerValidationState="invalid";playerValidationValue="";setPlayerValidation("invalid","✕ ID اشتباهه؛ شناسه یا اطلاعات سرور را بررسی کن.");return;}
+        playerValidationState="error";playerValidationValue="";
+        if(response.status===503||response.status===429||response.status>=500)setPlayerValidation("error","فعلاً امکان بررسی شناسه وجود ندارد؛ کمی بعد دوباره تلاش کن.");
+        else if(response.status===403)setPlayerValidation("error","مجوز اعتبارسنجی وریا فعال نیست؛ باید دسترسی players:validate فعال شود.");
+        else setPlayerValidation("error",data.message||data.error?.message||"بررسی شناسه ناموفق بود؛ دوباره تلاش کن.");
+      }catch(error){if(error.name!=="AbortError"&&seq===playerValidationSequence){playerValidationState="error";playerValidationValue="";setPlayerValidation("error","اتصال به سرویس بررسی برقرار نشد؛ کمی بعد دوباره تلاش کن.");}}
+      finally{if(seq===playerValidationSequence)playerValidationController=null;}
+    }
+    const BANK_PAYMENT={bank:"بانک ملی ایران",owner:"مهین سلیمانی پورشیخ شبانی",card:"6037997597252742",iban:"IR840170000000225638540006"};
+    const CRYPTO_PAYMENT={
+      USDT:{currency:"USDT",label:"تتر (USDT)",network:"APT (APTOS)",address:"0xca110dbf5aa875123c54fdf98e59e3d03b25abac6b9b34cbfdffcb0fdac1ae44",minimum:"0.1 USDT",confirmations:"18",eta:"حدود ۱ دقیقه",only:"به این آدرس فقط تتر (USDT) روی شبکه APT (APTOS) واریز کنید."},
+      TRX:{currency:"TRX",label:"ترون (TRX)",network:"TRC20",address:"TLac9gCvzFJUMeddkVZXdSYjMcsQu7Py5h",minimum:"0.1 TRX",confirmations:"10",eta:"حدود ۱ دقیقه",only:"به این آدرس فقط ترون (TRX) روی شبکه TRC20 واریز کنید."}
+    };
+    const CRYPTO_NOTES=["شبکه انتقال در مبدأ و مقصد باید کاملاً یکسان باشد؛ شبکه اشتباه می‌تواند باعث از دست رفتن دائمی دارایی شود.","فقط همان رمزارزی را ارسال کن که آدرس مقصد برای آن ساخته شده است.","در شبکه‌هایی که به ممو یا تگ نیاز دارند، آن را دقیق وارد کن؛ در غیر این صورت واریز ممکن است به حساب اضافه نشود.","حداقل مقدار مجاز شبکه را رعایت کن؛ واریز کمتر از حداقل قابل ثبت نیست.","آدرس را فقط از همین صفحه و برای همان شبکه کپی کن؛ از آدرس‌های قدیمی یا ذخیره‌شده استفاده نکن.","واریز مستقیم از صرافی‌های خارجی توصیه نمی‌شود؛ بهتر است ابتدا دارایی را به کیف‌پول شخصی منتقل کنی.","تأیید واریز ممکن است حداقل یک دقیقه طول بکشد و به شلوغی شبکه وابسته است.","TXID را تا نهایی‌شدن واریز نگه دار تا در صورت نیاز قابل پیگیری باشد."];
+    function getSelectedPayment(){
+      const method=document.querySelector('input[name="izPaymentMethod"]:checked')?.value||"";
+      if(method==="crypto"){
+        const c=CRYPTO_PAYMENT[document.getElementById("cryptoCurrency").value];if(!c)return null;
+        return {method:"crypto",method_label:"پرداخت رمزارزی",currency:c.currency,currency_label:c.label,network:c.network,address:c.address,minimum:c.minimum,confirmations:c.confirmations,eta:c.eta,only:c.only,provider:"Bit24",provider_url:"https://bit24.cash",amount_toman:getFinalTotal(),amount_note:"معادل دقیق رمزارز در سایت محاسبه نمی‌شود؛ پیش از انتقال، مقدار دقیق را بر اساس نرخ لحظه‌ای از ادمین دریافت کنید."};
+      }
+      if(method==="card")return {method:"card",method_label:"کارت‌به‌کارت",bank:BANK_PAYMENT.bank,account_holder:BANK_PAYMENT.owner,card_number:BANK_PAYMENT.card,amount_toman:getFinalTotal()};
+      if(method==="iban")return {method:"iban",method_label:"شبا‌به‌شبا",bank:BANK_PAYMENT.bank,account_holder:BANK_PAYMENT.owner,iban:BANK_PAYMENT.iban,amount_toman:getFinalTotal()};
+      return null;
+    }
+    function paymentTextLines(p){
+      if(!p)return [];
+      if(p.method==="crypto")return ["روش پرداخت: رمزارز — "+p.currency_label,"شبکه: "+p.network,"آدرس کیف پول: "+p.address,"حداقل واریز: "+p.minimum,"مبلغ سفارش: "+formatToman(p.amount_toman),p.amount_note];
+      return ["روش پرداخت: "+p.method_label,"بانک: "+p.bank,"نام صاحب حساب: "+p.account_holder,p.method==="card"?"شماره کارت: "+p.card_number:"شماره شبا: "+p.iban,"مبلغ قابل پرداخت: "+formatToman(p.amount_toman)];
+    }
+    function renderPaymentInfo(){
+      const method=document.querySelector('input[name="izPaymentMethod"]:checked')?.value||"";
+      const crypto=document.getElementById("cryptoPaymentPanel"),bank=document.getElementById("bankPaymentPanel");
+      crypto.hidden=method!=="crypto";bank.hidden=method!=="card"&&method!=="iban";
+      if(method==="crypto"){
+        const p=getSelectedPayment();
+        document.getElementById("cryptoPaymentInfo").innerHTML='<div class="iz-pay-provider">واریز با میزبانی <a href="https://bit24.cash" target="_blank" rel="noopener noreferrer">بیت ۲۴</a></div><p style="color:#ddd;font-size:11px;line-height:2">'+p.only+'</p>'+
+        '<div class="iz-pay-grid"><div class="iz-pay-cell"><small>شبکه انتقال</small><strong>'+safeText(p.network)+'</strong></div><div class="iz-pay-cell"><small>حداقل واریز</small><strong dir="ltr">'+safeText(p.minimum)+'</strong></div><div class="iz-pay-cell"><small>تأییدهای لازم</small><strong>'+p.confirmations+' تأیید</strong></div><div class="iz-pay-cell"><small>زمان تقریبی</small><strong>'+p.eta+'</strong></div><div class="iz-pay-cell"><small>مبلغ سفارش</small><strong>'+formatToman(p.amount_toman)+'</strong></div></div>'+
+        '<div class="iz-pay-address"><code>'+safeText(p.address)+'</code><button class="iz-copy-pay" type="button" data-copy-pay="'+safeText(p.address)+'">کپی آدرس</button></div><div class="iz-pay-warning">'+safeText(p.amount_note)+'<br>'+safeText(p.only)+'</div><ul class="iz-pay-notes">'+CRYPTO_NOTES.map(x=>'<li>'+safeText(x)+'</li>').join("")+'</ul>';
+      }else if(method==="card"||method==="iban"){
+        const p=getSelectedPayment(),account=method==="card"?p.card_number:p.iban,label=method==="card"?"شماره کارت":"شماره شبا";
+        document.getElementById("bankPaymentInfo").innerHTML='<div class="iz-pay-grid"><div class="iz-pay-cell"><small>بانک</small><strong>'+safeText(p.bank)+'</strong></div><div class="iz-pay-cell"><small>نام صاحب حساب</small><strong>'+safeText(p.account_holder)+'</strong></div><div class="iz-pay-cell"><small>مبلغ قابل پرداخت</small><strong>'+formatToman(p.amount_toman)+'</strong></div></div><div class="iz-pay-address"><code>'+safeText(account)+'</code><button class="iz-copy-pay" type="button" data-copy-pay="'+safeText(account)+'">کپی '+label+'</button></div>';
+      }else{document.getElementById("cryptoPaymentInfo").innerHTML="";document.getElementById("bankPaymentInfo").innerHTML="";}
+    }
+    function resetPaymentSelection(){
+      document.querySelectorAll('input[name="izPaymentMethod"]').forEach(x=>x.checked=false);
+      document.getElementById("cryptoCurrency").value="USDT";
+      ["paymentLegalAccuracy","paymentLegalRefund","paymentLegalTransfer"].forEach(id=>document.getElementById(id).checked=false);
+      renderPaymentInfo();
+    }
+
+
     function openCheckout(){
       if(!cartItem)return;
       currentOrderCode=null;
@@ -3338,6 +3465,9 @@
       document.getElementById("playerNameInput").value="";
       document.getElementById("customerPhoneInput").value="";
       renderDynamicPlayerFields();
+      resetPlayerValidation();
+      attachPlayerValidation();
+      resetPaymentSelection();
       document.getElementById("orderNoteInput").value="";
       document.getElementById("discountCodeInput").value="";
       document.getElementById("discountStatus").textContent="کد تخفیف را وارد کن؛ در صورت معتبر بودن، مبلغ نهایی همین‌جا کم می‌شود.";
@@ -3412,6 +3542,11 @@
         (target||document.getElementById("playerIdInput")).focus();
         return null;
       }
+      const primary=getPrimaryPlayerInput(),primaryValue=String(primary?.value||"").trim();
+      if(!primaryValue||playerValidationState!=="valid"||playerValidationValue!==primaryValue){document.getElementById("checkoutNote").textContent=playerValidationState==="invalid"?"آیدی واردشده معتبر نیست؛ آن را اصلاح کن.":"ابتدا آیدی بازیکن را وارد کن و منتظر تأیید سبزرنگ وریا بمان.";primary?.focus();return null;}
+      const payment=getSelectedPayment();
+      if(!payment){document.getElementById("checkoutNote").textContent="لطفاً روش پرداخت را انتخاب کن.";document.getElementById("paymentStep").scrollIntoView({behavior:"smooth",block:"center"});return null;}
+      if(!document.getElementById("paymentLegalAccuracy").checked||!document.getElementById("paymentLegalRefund").checked||!document.getElementById("paymentLegalTransfer").checked){document.getElementById("checkoutNote").textContent="برای ادامه، همه قوانین پرداخت و سفارش را تأیید کن.";document.getElementById("paymentStep").scrollIntoView({behavior:"smooth",block:"center"});return null;}
       const uid=playerFields.find(f=>f.value)?.value||"";
       const message=[
         `🎮 سفارش جدید ${CONFIG.siteName}`,
@@ -3428,6 +3563,8 @@
         `💰 قیمت اصلی: ${formatToman(cartItem.amount.price)}`,
         currentDiscount?`🎟️ تخفیف: ${currentDiscount.code} — ${formatToman(getDiscountAmount())}`:null,
         `💵 مبلغ نهایی: ${formatToman(getFinalTotal())}`,
+        ...paymentTextLines(payment),
+        "قوانین پرداخت و سفارش: تأیید شده",
         note?`📝 توضیحات: ${note}`:null,
         ``,
         `این پیام از سایت ITEMZONE آماده شده است.`
@@ -3456,16 +3593,9 @@
         const customerName=document.getElementById("playerNameInput").value.trim();
         const note=document.getElementById("orderNoteInput").value.trim();
 
-        const playerData={
-          fields:playerFields.filter(f=>f.value).map(f=>({
-            key:f.key,label:f.label,value:f.value
-          })),
-          region:cartItem.product.requiresServer?{
-            key:cartItem.region.key,label:cartItem.region.label,value:cartItem.region.value
-          }:null,
-          nickname:customerName||null,
-          note:note||null
-        };
+        const selectedPayment=getSelectedPayment();
+        const legalAcceptance={player_and_payment_accuracy:true,no_refund_after_account_charge:true,admin_payment_review_and_unpaid_cancellation:true,accepted_at:new Date().toISOString()};
+        const playerData={fields:playerFields.filter(f=>f.value).map(f=>({key:f.key,label:f.label,value:f.value})),region:cartItem.product.requiresServer?{key:cartItem.region.key,label:cartItem.region.label,value:cartItem.region.value}:null,nickname:customerName||null,note:note||null,payment:selectedPayment,legal_acceptance:legalAcceptance};
 
         const response=await fetch(`${CONFIG.apiBase}/orders`,{
           method:"POST",
@@ -3519,6 +3649,8 @@
           regionLabel:cartItem.region.label,
           uid:playerFields.find(f=>f.value)?.value||"",
           playerFields,
+          payment:selectedPayment,
+          legalAcceptance,
           name:customerName,
           phone,
           note,
@@ -3541,7 +3673,7 @@
 
         const receiptNote=document.querySelector(".receipt-note");
         if(receiptNote){
-          receiptNote.textContent="سفارش با موفقیت در سامانه ITEMZONE ثبت شد و در انتظار بررسی ادمین است. برای مشاهده وضعیت، کد پیگیری را در بخش «پیگیری سفارش» وارد کن.";
+          receiptNote.textContent="سفارش ثبت شد. ابتدا مبلغ را به مقصد پرداخت درج‌شده واریز کن؛ ادمین‌ها پس از بررسی واریز سفارش را انجام می‌دهند. در صورت واریزنکردن، سفارش لغو می‌شود. برای پیگیری از کد سفارش استفاده کن.";
         }
 
         closeCheckout();
@@ -3650,6 +3782,7 @@
         ${Array.isArray(order.playerFields)&&order.playerFields.length?order.playerFields.filter(f=>f.value).map(f=>`<div class="receipt-cell"><small>${safeText(f.label)}</small><b dir="ltr">${safeText(f.value)}</b></div>`).join(""):`<div class="receipt-cell"><small>Player ID / UID</small><b dir="ltr">${safeText(order.uid)}</b></div>`}
         <div class="receipt-cell"><small>تاریخ</small><b>${formatDateTime(order.createdAt)}</b></div>
         ${order.discountAmount?`<div class="receipt-cell"><small>تخفیف</small><b class="receipt-discount">${order.discountCode} — ${formatToman(order.discountAmount)}</b></div>`:""}`;
+      if(order.payment){const box=document.createElement("div");box.className="iz-receipt-payment";const lines=paymentTextLines(order.payment).map(line=>"<p>"+safeText(line)+"</p>").join("");box.innerHTML="<strong>اطلاعات پرداخت · "+safeText(order.payment.method_label||"")+"</strong>"+lines+"<p>پس از واریز، ادمین‌ها حساب مالی انتخاب‌شده را بررسی می‌کنند و سپس سفارش انجام می‌شود. در صورت واریزنکردن، سفارش لغو خواهد شد.</p>";document.getElementById("receiptGrid").appendChild(box);}
       document.getElementById("receiptTotal").textContent=formatToman(order.finalPrice);
     }
 
@@ -3660,7 +3793,7 @@
     function renderHistory(){
       const list=document.getElementById("historyList"), history=getOrderHistory();
       if(!history.length){list.innerHTML=`<div class="history-empty">هنوز سفارشی روی این دستگاه ثبت نشده است.</div>`;return;}
-      list.innerHTML=history.map((o,i)=>`<article class="history-item"><div class="history-item-top"><div class="history-code">${o.code}</div><div class="history-date">${formatDateTime(o.createdAt)}</div></div><div class="history-meta"><div>بازی: <b>${o.game||"—"}</b></div><div>محصول: <b>${o.productName||"—"}</b></div><div>UID: <b dir="ltr">${o.uid||"—"}</b></div><div>مبلغ: <b>${formatToman(o.finalPrice??o.basePrice)}</b></div></div><div class="history-actions"><button class="btn btn-outline history-view" data-index="${i}" type="button">مشاهده رسید</button></div></article>`).join("");
+      list.innerHTML=history.map((o,i)=>`<article class="history-item"><div class="history-item-top"><div class="history-code">${o.code}</div><div class="history-date">${formatDateTime(o.createdAt)}</div></div><div class="history-meta"><div>بازی: <b>${o.game||"—"}</b></div><div>محصول: <b>${o.productName||"—"}</b></div><div>UID: <b dir="ltr">${o.uid||"—"}</b></div><div>روش پرداخت: <b>${o.payment?.method_label||"—"} ${o.payment?.currency||""}</b></div><div>مقصد پرداخت: <b dir="ltr">${o.payment?.address||o.payment?.card_number||o.payment?.iban||"—"}</b></div><div>مبلغ: <b>${formatToman(o.finalPrice??o.basePrice)}</b></div></div><div class="history-actions"><button class="btn btn-outline history-view" data-index="${i}" type="button">مشاهده رسید</button></div></article>`).join("");
       list.querySelectorAll(".history-view").forEach(btn=>btn.addEventListener("click",()=>{const order=getOrderHistory()[Number(btn.dataset.index)];if(order){lastReceipt=order;closeHistory();openReceipt(order);}}));
     }
     function openHistory(){renderHistory();document.getElementById("historyOverlay").classList.add("show");document.getElementById("historyOverlay").setAttribute("aria-hidden","false");document.body.style.overflow="hidden";}
@@ -3668,7 +3801,7 @@
 
     async function copyReceipt(){
       if(!lastReceipt)return;
-      const text=[`🧾 رسید ${CONFIG.siteName}`,`کد سفارش: ${lastReceipt.code}`,lastReceipt.phone?`شماره موبایل: ${lastReceipt.phone}`:null,`بازی/محصول: ${lastReceipt.game}`,`محصول: ${lastReceipt.productName}`,`مقدار: ${lastReceipt.amountLabel}`,`سرور / منطقه: ${lastReceipt.regionKey==="none"?"نیازی به انتخاب ندارد":lastReceipt.regionLabel}`,...(lastReceipt.playerFields||[{label:"Player ID / UID",value:lastReceipt.uid}]).filter(f=>f.value).map(f=>`${f.label}: ${f.value}`),lastReceipt.discountAmount?`تخفیف: ${lastReceipt.discountCode} — ${formatToman(lastReceipt.discountAmount)}`:null,`مبلغ نهایی: ${formatToman(lastReceipt.finalPrice)}`,`تاریخ: ${formatDateTime(lastReceipt.createdAt)}`].filter(Boolean).join("\n");
+      const text=[`🧾 رسید ${CONFIG.siteName}`,`کد سفارش: ${lastReceipt.code}`,lastReceipt.phone?`شماره موبایل: ${lastReceipt.phone}`:null,`بازی/محصول: ${lastReceipt.game}`,`محصول: ${lastReceipt.productName}`,`مقدار: ${lastReceipt.amountLabel}`,`سرور / منطقه: ${lastReceipt.regionKey==="none"?"نیازی به انتخاب ندارد":lastReceipt.regionLabel}`,...(lastReceipt.playerFields||[{label:"Player ID / UID",value:lastReceipt.uid}]).filter(f=>f.value).map(f=>`${f.label}: ${f.value}`),...paymentTextLines(lastReceipt.payment),lastReceipt.discountAmount?`تخفیف: ${lastReceipt.discountCode} — ${formatToman(lastReceipt.discountAmount)}`:null,`مبلغ نهایی: ${formatToman(lastReceipt.finalPrice)}`,`تاریخ: ${formatDateTime(lastReceipt.createdAt)}`].filter(Boolean).join("\n");
       try{await navigator.clipboard.writeText(text);alert("اطلاعات رسید کپی شد ✓");}catch(_){alert("کپی توسط مرورگر مسدود شد.");}
     }
 
@@ -4262,6 +4395,9 @@
     document.getElementById("cartClear").addEventListener("click",()=>{cartItem=null;renderCart();});
     document.getElementById("checkoutClose").addEventListener("click",closeCheckout);
     document.getElementById("prepareOrderBtn").addEventListener("click",prepareOrder);
+    document.querySelectorAll('input[name="izPaymentMethod"]').forEach(x=>x.addEventListener("change",renderPaymentInfo));
+    document.getElementById("cryptoCurrency").addEventListener("change",renderPaymentInfo);
+    document.getElementById("paymentStep").addEventListener("click",async event=>{const b=event.target.closest("[data-copy-pay]");if(b){try{await navigator.clipboard.writeText(b.dataset.copyPay);alert("اطلاعات پرداخت کپی شد ✓");}catch(_){alert("کپی خودکار توسط مرورگر مسدود شد.");}}});
     document.getElementById("orderTrackForm").addEventListener("submit",lookupOrderStatus);
     document.getElementById("checkoutCopyBtn").addEventListener("click",copyCheckoutSummary);
     document.getElementById("checkoutOverlay").addEventListener("click",event=>{
