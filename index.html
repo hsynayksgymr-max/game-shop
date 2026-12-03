@@ -3690,7 +3690,12 @@
         if(cached?.value)cachedRows.push(...cached.value);
       }
       const allCached=readCatalogCache("games_all",30*60*1000);
-      if(allCached?.value)cachedRows.push(...allCached.value);
+      if(allCached?.value){
+        // games_all stores the full API response object, not a raw array.
+        // Extract the actual game rows before combining them with category caches.
+        const cachedAllRows=listFromPayload(allCached.value,["games","items","results","products"]);
+        cachedRows.push(...cachedAllRows.map(g=>({...g,__izCategory:normalizeCategoryKey(g,"topup")})));
+      }
       if(cachedRows.length){
         products.splice(0,products.length,...buildGameProducts(cachedRows));
         updateDynamicFilters();
