@@ -2905,8 +2905,8 @@
       <p id="modalLoadStatus" class="modal-note" aria-live="polite">برای دریافت بسته‌ها کمی صبر کن…</p>
 
       <div class="order-fields">
+        <label class="order-field" id="modalRegionField"><span>رجین اکانت / سرور</span><select id="modalRegion"></select><small>ابتدا رجین درست اکانت را انتخاب کن؛ بسته و قیمت بر اساس همین انتخاب بارگذاری می‌شود.</small></label>
         <label class="order-field"><span>مقدار / بسته</span><select id="modalAmount"></select></label>
-        <label class="order-field" id="modalRegionField"><span>سرور / منطقه</span><select id="modalRegion"></select></label>
       </div>
 
       <div class="selected-variant" id="selectedVariant"><span>قیمت این انتخاب</span><strong id="selectedVariantPrice">—</strong></div>
@@ -4435,7 +4435,11 @@
         regionField.style.display="none";regionSelect.innerHTML="";selectedRegion="";
         applyProductRegion(product,{gameCode:product.activeVariant?.code||product.variants[0]?.code});
       }
-      renderModalAmounts(product);updateSelectedVariant(product);
+      if(choices.length>1){
+        document.getElementById("modalAmount").innerHTML='<option value="" selected disabled>ابتدا رجین را انتخاب کن</option>';
+        selectedAmount="";
+      }else renderModalAmounts(product);
+      updateSelectedVariant(product);
     }
     function updateSelectedVariant(product){
       const choices=product.regionChoices||[];
@@ -4491,17 +4495,20 @@
       try{
         await loadProductDetails(product);
         if(currentProduct!==product)return;
+        const needsRegion=product.regionChoices.length>1;
         const prices=product.amounts.map(x=>Number(x.price)||0).filter(Boolean);
         const min=prices.length?Math.min(...prices):0, max=prices.length?Math.max(...prices):0;
-        document.getElementById("modalPrice").textContent=prices.length>1?`${min.toLocaleString("fa-IR")} تا ${max.toLocaleString("fa-IR")} تومان`:prices.length?formatToman(min):"—";
-        av.textContent=product.available?"موجود":"فعلاً بسته قابل قیمت‌گذاری ندارد";
-        av.style.color=product.available?"#42d99b":"#ff8585";
+        document.getElementById("modalPrice").textContent=needsRegion?"پس از انتخاب رجین":prices.length>1?`${min.toLocaleString("fa-IR")} تا ${max.toLocaleString("fa-IR")} تومان`:prices.length?formatToman(min):"—";
+        av.textContent=needsRegion?"منتظر انتخاب رجین":product.available?"موجود":"فعلاً بسته قابل قیمت‌گذاری ندارد";
+        av.style.color=needsRegion?"#e6a23c":product.available?"#42d99b":"#ff8585";
         populateOrderSelectors(product);
-        status.textContent=product.available
-          ?`✓ ${product.amounts.length.toLocaleString("fa-IR")} بسته در نسخهٔ پیش‌فرض آماده است.${product.partialRegionLoad?" بعضی رجین‌ها به‌دلیل خطای موقت API بارگذاری نشدند.":""}`
-          :"در حال حاضر بسته قابل قیمت‌گذاری برای این محصول موجود نیست.";
+        status.textContent=needsRegion
+          ?"ابتدا رجین اکانت را انتخاب کن تا فقط بسته‌ها و قیمت همان رجین نمایش داده شود."
+          :product.available
+            ?`✓ ${product.amounts.length.toLocaleString("fa-IR")} بسته آماده انتخاب است.${product.partialRegionLoad?" بعضی رجین‌ها به‌دلیل خطای موقت API بارگذاری نشدند.":""}`
+            :"در حال حاضر بسته قابل قیمت‌گذاری برای این محصول موجود نیست.";
         addButton.disabled=!product.available||!product.amounts.length||(product.regionChoices.length>1&&!selectedRegion);
-        addButton.textContent=product.available?"انتخاب رجین و افزودن به سبد":"فعلاً قابل سفارش نیست";
+        addButton.textContent=needsRegion?"ابتدا انتخاب رجین":product.available?"افزودن به سبد خرید":"فعلاً قابل سفارش نیست";
       }catch(error){
         if(currentProduct!==product)return;
         status.textContent=`دریافت اطلاعات ناموفق بود: ${safeText(error.message)} — برای تلاش دوباره پنجره را ببند و دوباره باز کن.`;
