@@ -3443,19 +3443,33 @@
         const code=String(data.error_code||data.error?.code||"").toUpperCase();
         const success=data.success===true||data.data?.success===true;
         const invalidCode=/PLAYER.*(INVALID|NOT_FOUND|NOT_EXIST)|INVALID.*PLAYER/i.test(code);
-        if(response.ok&&success){
+        const validationErrors=data.errors||data.error?.errors||{};
+        const errorKeys=Object.keys(validationErrors).map(key=>String(key).toLowerCase());
+        const hasGameError=errorKeys.some(key=>key==="game"||key.includes("game"));
+        const hasServerError=errorKeys.some(key=>key==="server_id"||key.includes("server")||key.includes("region"));
+        const hasPlayerIdError=errorKeys.some(key=>key==="player_id"||key.includes("player_id")||key.includes("uid"));
+        if(response.ok&&success&&(data.valid===true||data.data?.valid===true||data.valid===undefined&&data.data?.valid===undefined)){
           const playerName=extractValidatedPlayerName(data);
           playerValidationState="valid";playerValidationValue=value;
           playerValidationData={verified:true,player_id:value,player_name:playerName||null,checked_at:new Date().toISOString(),source:"Warya API"};
           setPlayerValidation("valid",playerName?"✓ آیدی تأیید شد؛ نام بازیکن هم دریافت شد.":"✓ آیدی تأیید شد؛ وریا نام بازیکن را در پاسخ برنگرداند.",playerName);
           return;
         }
-        if(invalidCode){playerValidationState="invalid";playerValidationValue="";playerValidationData=null;setPlayerValidation("invalid","✕ ID اشتباهه؛ شناسه یا اطلاعات سرور را بررسی کن.");return;}
+        if(invalidCode||response.status===422||code==="VALIDATION_FAILED"||code==="INVALID_REQUEST"){
+          playerValidationState="invalid";playerValidationValue="";playerValidationData=null;
+          if(hasGameError||hasServerError){
+            setPlayerValidation("invalid","✕ بازی یا منطقه انتخاب‌شده با اطلاعات اکانت مطابقت ندارد؛ بازی و سرور را اصلاح کن.");
+          }else if(hasPlayerIdError){
+            setPlayerValidation("invalid","✕ آیدی بازیکن معتبر نیست؛ شناسه را دوباره بررسی کن.");
+          }else{
+            setPlayerValidation("invalid","✕ اطلاعات بازی، منطقه یا آیدی توسط وریا پذیرفته نشد؛ هر سه مورد را بررسی کن.");
+          }
+          return;
+        }
         playerValidationState="error";playerValidationValue="";playerValidationData=null;
         if(response.status===503||response.status===429||response.status>=500)setPlayerValidation("error","سرویس بررسی موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن.");
         else if(response.status===403)setPlayerValidation("error","مجوز اعتبارسنجی وریا فعال نیست؛ دسترسی players:validate باید فعال شود.");
         else if(response.status===404)setPlayerValidation("error","مسیر اعتبارسنجی در Worker تعریف نشده یا به آدرس اشتباه وصل است.");
-        else if(response.status===422)setPlayerValidation("error","وریا اطلاعات درخواست را نپذیرفت؛ کد بازی و فیلدهای ارسالی باید بررسی شوند. این پاسخ به‌تنهایی به معنی آیدی اشتباه نیست.");
         else setPlayerValidation("error",data.message||data.error?.message||"بررسی شناسه ناموفق بود؛ دوباره تلاش کن.");
       }catch(error){if(error.name!=="AbortError"&&seq===playerValidationSequence){playerValidationState="error";playerValidationValue="";playerValidationData=null;setPlayerValidation("error","اتصال به سرویس بررسی برقرار نشد؛ کمی بعد دوباره تلاش کن.");}}
       finally{if(seq===playerValidationSequence)playerValidationController=null;}
