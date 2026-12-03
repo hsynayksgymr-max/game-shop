@@ -3379,10 +3379,26 @@
       return code||`IZ-${String(Date.now()).slice(-5)}`;
     }
 
+    function isVoucherCartItem(item=cartItem){
+      const delivery=String(item?.variant?.delivery||item?.variant?.rawGame?.delivery||item?.product?.delivery||item?.product?.rawGame?.delivery||"").toLowerCase();
+      const kind=String(item?.amount?.kind||item?.amount?.raw?.kind||"").toLowerCase();
+      return delivery==="product_voucher"||kind==="product_voucher";
+    }
     function renderDynamicPlayerFields(){
       const host=document.getElementById("dynamicPlayerFields");
       const legacy=document.getElementById("legacyPlayerIdField");
+      const validationStatus=document.getElementById("playerValidationStatus");
+      const validationName=document.getElementById("playerValidationName");
       const fields=cartItem?.product?.playerFields||[];
+      if(isVoucherCartItem()&&!fields.length){
+        host.innerHTML='<div class="checkout-field-full" style="padding:10px 12px;border:1px solid rgba(66,217,155,.25);border-radius:10px;color:#42d99b;font-size:12px">این محصول ووچر است و به Player ID یا انتخاب سرور نیاز ندارد.</div>';
+        legacy.style.display="none";
+        if(validationStatus)validationStatus.style.display="none";
+        if(validationName)validationName.style.display="none";
+        return;
+      }
+      if(validationStatus)validationStatus.style.display="";
+      if(validationName)validationName.style.display="";
       if(!fields.length){host.innerHTML="";legacy.style.display="";return;}
       legacy.style.display="none";
       host.innerHTML=fields.map((f,i)=>`<label class="checkout-field" style="display:block;margin-bottom:12px"><span>${safeText(f.label)} ${f.required?"<b>*</b>":"<em>اختیاری</em>"}</span><input class="catalog-player-field" data-field-key="${safeText(f.key)}" data-field-label="${safeText(f.label)}" type="${f.type==="number"?"number":"text"}" ${f.required?"required":""} maxlength="120" placeholder="${safeText(f.placeholder||`مقدار ${f.label} را وارد کن`)}" autocomplete="off"><small>این مقدار باید دقیقاً مطابق اطلاعات داخل بازی باشد.</small></label>`).join("");
@@ -3390,6 +3406,7 @@
     function readPlayerFields(){
       const inputs=[...document.querySelectorAll(".catalog-player-field")];
       if(inputs.length)return inputs.map(input=>({key:input.dataset.fieldKey,label:input.dataset.fieldLabel,value:input.value.trim(),required:input.required}));
+      if(isVoucherCartItem())return [];
       const value=document.getElementById("playerIdInput").value.trim();
       return [{key:"userid",label:"Player ID / UID",value,required:true}];
     }
@@ -3397,6 +3414,7 @@
     let playerValidationTimer=null, playerValidationController=null, playerValidationSequence=0;
     let playerValidationState="idle", playerValidationValue="", playerValidationData=null;
     function getPrimaryPlayerInput(){
+      if(isVoucherCartItem())return null;
       const fields=[...document.querySelectorAll(".catalog-player-field")];
       return fields.find(x=>/^(player_?id|playerid|userid|uid|account_?id|id)$/i.test(x.dataset.fieldKey||""))||fields.find(x=>x.required&&!/server|charname|nickname/i.test(x.dataset.fieldKey||""))||fields[0]||document.getElementById("playerIdInput");
     }
@@ -3422,6 +3440,7 @@
       input.dataset.validationBound="true";input.addEventListener("input",queuePlayerValidation);input.addEventListener("change",queuePlayerValidation);
     }
     function queuePlayerValidation(){
+      if(isVoucherCartItem())return;
       clearTimeout(playerValidationTimer);if(playerValidationController)playerValidationController.abort();
       playerValidationController=null;playerValidationValue="";playerValidationData=null;
       const nameHost=document.getElementById("playerValidationName");if(nameHost){nameHost.className="iz-player-confirmed-name";nameHost.textContent="";}
@@ -3432,6 +3451,7 @@
       playerValidationTimer=setTimeout(()=>validatePlayerId(value),700);
     }
     async function validatePlayerId(value){
+      if(isVoucherCartItem())return;
       const seq=++playerValidationSequence,input=getPrimaryPlayerInput();
       if(!cartItem||!input||String(input.value||"").trim()!==value)return;
       const controller=new AbortController();playerValidationController=controller;
@@ -3553,7 +3573,7 @@
       document.getElementById("checkoutOverlay").classList.add("show");
       document.getElementById("checkoutOverlay").setAttribute("aria-hidden","false");
       document.body.style.overflow="hidden";
-      setTimeout(()=>document.getElementById("playerIdInput").focus(),80);
+      setTimeout(()=>{const target=isVoucherCartItem()?document.getElementById("customerPhoneInput"):(getPrimaryPlayerInput()||document.getElementById("playerIdInput"));target?.focus();},80);
     }
 
     function closeCheckout(){
@@ -3610,15 +3630,17 @@
       }
       const name=document.getElementById("playerNameInput").value.trim();
       const note=document.getElementById("orderNoteInput").value.trim();
-      const missing=playerFields.find(f=>f.required&&!f.value);
-      if(missing){
-        document.getElementById("checkoutNote").textContent=`لطفاً فیلد «${missing.label}» را وارد کن.`;
-        const target=[...document.querySelectorAll(".catalog-player-field")].find(x=>x.dataset.fieldKey===missing.key);
-        (target||document.getElementById("playerIdInput")).focus();
-        return null;
+      if(!isVoucherCartItem()){
+        const missing=playerFields.find(f=>f.required&&!f.value);
+        if(missing){
+          document.getElementById("checkoutNote").textContent=`لطفاً فیلد «${missing.label}» را وارد کن.`;
+          const target=[...document.querySelectorAll(".catalog-player-field")].find(x=>x.dataset.fieldKey===missing.key);
+          (target||document.getElementById("playerIdInput")).focus();
+          return null;
+        }
+        const primary=getPrimaryPlayerInput(),primaryValue=String(primary?.value||"").trim();
+        if(!primaryValue||playerValidationState!=="valid"||playerValidationValue!==primaryValue){document.getElementById("checkoutNote").textContent=playerValidationState==="invalid"?"آیدی واردشده معتبر نیست؛ آن را اصلاح کن.":"ابتدا آیدی بازیکن را وارد کن و منتظر تأیید سبزرنگ وریا بمان.";primary?.focus();return null;}
       }
-      const primary=getPrimaryPlayerInput(),primaryValue=String(primary?.value||"").trim();
-      if(!primaryValue||playerValidationState!=="valid"||playerValidationValue!==primaryValue){document.getElementById("checkoutNote").textContent=playerValidationState==="invalid"?"آیدی واردشده معتبر نیست؛ آن را اصلاح کن.":"ابتدا آیدی بازیکن را وارد کن و منتظر تأیید سبزرنگ وریا بمان.";primary?.focus();return null;}
       const payment=getSelectedPayment();
       if(!payment){document.getElementById("checkoutNote").textContent="لطفاً روش پرداخت را انتخاب کن.";document.getElementById("paymentStep").scrollIntoView({behavior:"smooth",block:"center"});return null;}
       if(payment.method==="crypto"&&payment.below_minimum){document.getElementById("checkoutNote").textContent="مبلغ سفارش از حداقل واریز این شبکه کمتر است؛ لطفاً روش پرداخت ریالی را انتخاب کن.";document.getElementById("paymentStep").scrollIntoView({behavior:"smooth",block:"center"});return null;}
@@ -3672,7 +3694,7 @@
 
         const selectedPayment=getSelectedPayment();
         const legalAcceptance={player_and_payment_accuracy:true,no_refund_after_account_charge:true,admin_payment_review_and_unpaid_cancellation:true,accepted_at:new Date().toISOString()};
-        const playerData={fields:playerFields.filter(f=>f.value).map(f=>({key:f.key,label:f.label,value:f.value})),region:cartItem.region?.key!=="none"?{key:cartItem.region.key,label:cartItem.region.label,value:cartItem.region.value,game_code:cartItem.variant?.code||cartItem.region.gameCode,server_id:cartItem.region.serverId??null}:null,nickname:customerName||null,note:note||null,payment:selectedPayment,player_validation:{...playerValidationData,game_code:cartItem.variant?.code||cartItem.region?.gameCode||null,region_label:cartItem.region?.label||null,server_id:cartItem.region?.serverId??null},legal_acceptance:legalAcceptance};
+        const playerData={fields:playerFields.filter(f=>f.value).map(f=>({key:f.key,label:f.label,value:f.value})),region:cartItem.region?.key!=="none"?{key:cartItem.region.key,label:cartItem.region.label,value:cartItem.region.value,game_code:cartItem.variant?.code||cartItem.region.gameCode,server_id:cartItem.region.serverId??null}:null,nickname:customerName||null,note:note||null,payment:selectedPayment,player_validation:isVoucherCartItem()?{verified:false,not_required:true,source:"Warya product_voucher"}:{...playerValidationData,game_code:cartItem.variant?.code||cartItem.region?.gameCode||null,region_label:cartItem.region?.label||null,server_id:cartItem.region?.serverId??null},legal_acceptance:legalAcceptance};
 
         const response=await fetch(`${CONFIG.apiBase}/orders`,{
           method:"POST",
@@ -4140,12 +4162,12 @@
           available:true,featured:false,popular:false,apiBacked:true,catalogueLoaded:false,
           playerFields:[],serverOptions:[],regionChoices:[],requiresServer:false,amounts:[],
           minPrice:0,maxPrice:0,catalogueTotal:0,categoryKey:category.key,category:category.label,
-          rawGame:row,variants:[],legacyIds:[],activeVariant:null
+          rawGame:row,delivery,variants:[],legacyIds:[],activeVariant:null
         });
         const family=map.get(familyKey);
         for(const legacyId of [code,"family_"+category.key+"_"+code])if(!family.legacyIds.includes(legacyId))family.legacyIds.push(legacyId);
         if(!family.variants.some(v=>v.code===code))family.variants.push({
-          code,name:gameNameOf(row),regionLabel:info.regionLabel,rawGame:row,
+          code,name:gameNameOf(row),regionLabel:info.regionLabel,rawGame:row,delivery,
           detailsLoaded:false,amounts:[],playerFields:[],serverOptions:[],available:false,
           catalogueTotal:0,loadError:""
         });
