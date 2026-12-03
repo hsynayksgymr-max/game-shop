@@ -3686,7 +3686,8 @@
             catalogue_name:String(cartItem.amount.label||cartItem.amount.value),
             player_data:playerData,
             amount_toman:getFinalTotal(),
-            amount_usd:cartItem.amount.usd==null?null:String(cartItem.amount.usd)
+            amount_usd:cartItem.amount.usd==null?null:String(cartItem.amount.usd),
+            discount_code:currentDiscount?.code||""
           })
         });
 
