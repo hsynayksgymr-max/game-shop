@@ -3274,13 +3274,12 @@
       if(!product){pendingCartRestore=null;return;}
       try{
         await loadProductDetails(product);
-        // Do not restore a cart against an incomplete regional catalogue.
-        if(product.partialRegionLoad)return;
+        // Restore the exact saved variant even if a different region failed to load.
         const preferredCode=String(raw.variantCode||raw.productId||"");
         const choice=product.regionChoices.find(x=>x.key===raw.regionKey||x.value===raw.regionKey)
           ||product.regionChoices.find(x=>x.variantCode===preferredCode||x.gameCode===preferredCode);
         const variant=product.variants.find(x=>x.code===(choice?.gameCode||preferredCode))||product.variants.find(x=>x.detailsLoaded);
-        if(!variant){pendingCartRestore=null;return;}
+        if(!variant||!variant.detailsLoaded){pendingCartRestore=null;return;}
         applyProductRegion(product,choice||{gameCode:variant.code});
         const amount=variant.amounts.find(x=>x.value===raw.amountValue);if(!amount||amount.available===false){pendingCartRestore=null;return;}
         const region=choice||{key:"none",label:"بدون انتخاب رجین (طبق اطلاعات API)",value:null,serverId:null,gameCode:variant.code,variantCode:variant.code};
@@ -4288,8 +4287,12 @@
       const total=(product.amounts||[]).length,available=countAvailableAmounts(product);
       const prefix=regionLabel?"برای "+regionLabel+": ":"";
       element.classList.remove("stock-warning","stock-ok");
-      if(product.partialRegionLoad){
-        element.textContent="فهرست موجودی کامل دریافت نشد؛ سفارش تا دریافت کامل اطلاعات غیرفعال است. پنجره را ببند و دوباره باز کن.";
+      const activeVariant=product.activeVariant||product.variants?.find(v=>v.code===product.code);
+      if(product.partialRegionLoad&&activeVariant?.detailsLoaded){
+        element.textContent=prefix+"اطلاعات این رجین کامل دریافت شده و بسته‌های همین رجین قابل سفارش‌اند؛ دریافت اطلاعات بعضی رجین‌های دیگر ناموفق بوده است.";
+        element.classList.add("stock-warning");
+      }else if(product.partialRegionLoad){
+        element.textContent="اطلاعات این رجین کامل دریافت نشده است؛ لطفاً دوباره تلاش کن.";
         element.classList.add("stock-warning");
       }else if(total===0){
         element.textContent="وریا هیچ بستهٔ قیمت‌دار برای این محصول برنگرداند؛ فعلاً امکان سفارش وجود ندارد.";
