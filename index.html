@@ -3418,7 +3418,7 @@
       if(!cartItem||!input||String(input.value||"").trim()!==value)return;
       if(playerValidationController)playerValidationController.abort();
       const controller=new AbortController();playerValidationController=controller;
-      const validationTimeout=setTimeout(()=>controller.abort(),15000);
+      let validationTimedOut=false;const validationTimeout=setTimeout(()=>{validationTimedOut=true;controller.abort();},15000);
       const fields=readPlayerFields(),body={game:String(cartItem.variant?.code||cartItem.region?.gameCode||cartItem.product.code||cartItem.product.id||""),player_id:value};
       if(cartItem.region?.serverId!=null)body.server_id=String(cartItem.region.serverId);
       const charField=fields.find(f=>/charname|character_?name|nickname/i.test(String(f.key||"")));if(charField?.value)body.charname=charField.value;
@@ -3457,7 +3457,7 @@
         else if(response.status===403)setPlayerValidation("error","مجوز اعتبارسنجی وریا فعال نیست؛ دسترسی players:validate باید فعال شود.");
         else if(response.status===404)setPlayerValidation("error","مسیر اعتبارسنجی در Worker تعریف نشده یا به آدرس اشتباه وصل است.");
         else setPlayerValidation("error",data.message||data.error?.message||"بررسی شناسه ناموفق بود؛ دوباره تلاش کن.");
-      }catch(error){if(error.name!=="AbortError"&&seq===playerValidationSequence){playerValidationState="error";playerValidationValue="";playerValidationData=null;setPlayerValidation("error","اتصال به سرویس بررسی برقرار نشد؛ کمی بعد دوباره تلاش کن.");}}
+      }catch(error){if(seq===playerValidationSequence&&(error.name!=="AbortError"||validationTimedOut)){playerValidationState="error";playerValidationValue="";playerValidationData=null;setPlayerValidation("error",validationTimedOut?"بررسی شناسه بیش از ۱۵ ثانیه طول کشید؛ اتصال وریا کند یا پاسخ‌گو نیست. دوباره تلاش کن.":"اتصال به سرویس بررسی برقرار نشد؛ کمی بعد دوباره تلاش کن.");}}
       finally{clearTimeout(validationTimeout);if(seq===playerValidationSequence)playerValidationController=null;}
     }
     const BANK_PAYMENT={bank:"بانک ملی ایران",owner:"مهین سلیمانی پورشیخ شبانی",card:"6037997597252742",iban:"IR840170000000225638540006"};
