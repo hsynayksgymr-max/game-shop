@@ -3324,7 +3324,8 @@
       notice.classList.add("show");
       notice.scrollIntoView({behavior:"smooth",block:"nearest"});
     }
-\n    function addToCart(){
+
+    function addToCart(){
       if(!currentProduct)return;
       if(cartItem){showSecondProductNotice();return;}
       const variant=currentProduct.variants?.[0];
