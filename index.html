@@ -2218,6 +2218,13 @@
     .iz-crypto-amount{border-color:rgba(48,207,139,.42);background:rgba(27,150,99,.09)}
     .iz-crypto-amount strong{color:#6ce8ad;font-size:15px}
 
+
+    .iz-public-discount{padding:18px;border:1px solid rgba(242,44,57,.25);border-radius:16px;background:linear-gradient(145deg,#171719,#0c0c0d);display:flex;flex-direction:column;gap:10px;min-width:0}
+    .iz-public-discount strong{color:#fff;font-size:15px;overflow-wrap:anywhere}
+    .iz-public-discount .iz-coupon-code{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px dashed rgba(242,44,57,.45);border-radius:10px;background:rgba(242,44,57,.07)}
+    .iz-public-discount .iz-coupon-code code{font:800 14px Tahoma,sans-serif;color:#ff6877;letter-spacing:1px;overflow-wrap:anywhere}
+    .iz-public-discount small{color:#aaa;line-height:1.9}
+    .iz-public-discount button{align-self:flex-start;border:1px solid rgba(242,44,57,.5);border-radius:9px;padding:8px 13px;background:rgba(242,44,57,.12);color:#fff;cursor:pointer}
 </style>
 </head>
 
@@ -3651,7 +3658,7 @@
 
       try{
         const playerFields=readPlayerFields();
-        const phone=document.getElementById("customerPhoneInput").value.trim().replace(/[\\s()-]/g,"");
+        const phone=document.getElementById("customerPhoneInput").value.trim().replace(/[\s()-]/g,"");
         const customerName=document.getElementById("playerNameInput").value.trim();
         const note=document.getElementById("orderNoteInput").value.trim();
 
@@ -3769,7 +3776,7 @@
       const button=document.getElementById("trackOrderBtn");
       const feedback=document.getElementById("trackFeedback");
       const result=document.getElementById("trackResult");
-      const code=input.value.trim().toUpperCase().replace(/\\s+/g,"");
+      const code=input.value.trim().toUpperCase().replace(/\s+/g,"");
 
       result.hidden=true;
       feedback.className="iz-track-feedback";
@@ -5020,6 +5027,66 @@
     renderProducts();
 
   
+    async function loadPublicDiscounts(){
+      const host=document.getElementById("publicDiscountList");
+      if(!host)return;
+      host.replaceChildren();
+      const loading=document.createElement("div");
+      loading.className="iz-catalogue-loading";
+      loading.textContent="در حال دریافت کدهای تخفیف…";
+      host.appendChild(loading);
+      try{
+        const response=await fetch(CONFIG.apiBase+"/discounts/active",{headers:{Accept:"application/json"},cache:"no-store"});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok||data.success===false)throw new Error(data.message||"دریافت کدهای تخفیف ناموفق بود.");
+        const rows=Array.isArray(data.discounts)?data.discounts:[];
+        host.replaceChildren();
+        if(!rows.length){
+          const empty=document.createElement("div");
+          empty.className="iz-catalogue-loading";
+          empty.textContent="فعلاً کد تخفیف فعالی نداریم. برای پیشنهادهای تازه بعداً دوباره سر بزن.";
+          host.appendChild(empty);
+          return;
+        }
+        rows.forEach(discount=>{
+          const card=document.createElement("article");
+          card.className="iz-public-discount";
+          const title=document.createElement("strong");
+          title.textContent=String(discount.label||"پیشنهاد ITEMZONE");
+          const value=document.createElement("small");
+          const amount=Number(discount.value||0);
+          value.textContent=discount.type==="percent"?amount.toLocaleString("fa-IR")+"٪ تخفیف":amount.toLocaleString("fa-IR")+" تومان تخفیف";
+          const codeRow=document.createElement("div");
+          codeRow.className="iz-coupon-code";
+          const code=document.createElement("code");
+          code.textContent=String(discount.code||"");
+          codeRow.appendChild(code);
+          const copy=document.createElement("button");
+          copy.type="button";
+          copy.textContent="کپی کد";
+          copy.addEventListener("click",async()=>{
+            try{await navigator.clipboard.writeText(String(discount.code||""));copy.textContent="کپی شد ✓";}
+            catch(_){const input=document.getElementById("discountCodeInput");if(input){input.value=String(discount.code||"");input.focus();copy.textContent="در فرم قرار گرفت ✓";}}
+          });
+          codeRow.appendChild(copy);
+          const conditions=document.createElement("small");
+          const minimum=Number(discount.min_order_toman||0);
+          conditions.textContent=minimum>0?"حداقل خرید: "+minimum.toLocaleString("fa-IR")+" تومان":"بدون حداقل خرید";
+          if(discount.max_discount_toman)conditions.textContent+=" · سقف تخفیف: "+Number(discount.max_discount_toman).toLocaleString("fa-IR")+" تومان";
+          card.append(title,value,codeRow,conditions);
+          host.appendChild(card);
+        });
+      }catch(error){
+        host.replaceChildren();
+        const message=document.createElement("div");
+        message.className="iz-catalogue-error";
+        message.textContent="دریافت کدهای تخفیف ممکن نشد. لطفاً کمی بعد دوباره تلاش کن.";
+        host.appendChild(message);
+        console.warn("Public discounts unavailable",error);
+      }
+    }
+    loadPublicDiscounts();
+
     // بررسی وضعیت تعمیرات از پاسخ اصلی API و سازگاری با پاسخ‌های قدیمی‌تر
     async function checkItemzoneMaintenance(){
       const screen=document.getElementById("izMaintenanceScreen");
