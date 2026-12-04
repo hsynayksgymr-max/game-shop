@@ -4237,16 +4237,25 @@
     }
 
     function isWaryaCatalogueItemAvailable(item){
-      const stock=String(item.stock_status??"").trim().toLowerCase().replace(/[\s-]+/g,"_");
-      const availability=String(item.availability??"").trim().toLowerCase();
+      const stock=String(item.stock_status??item.status??"").trim().toLowerCase().replace(/[\s-]+/g,"_");
+      const availability=String(item.availability??"").trim().toLowerCase().replace(/[\s-]+/g,"_");
       const label=String(item.availability_label??"").trim().toLowerCase();
-      const availableValue=String(item.available??"").trim().toLowerCase();
-      const out=availability.includes("outofstock")||label.includes("ناموجود")||
-        ["out_of_stock","outofstock","sold_out","unavailable","not_available"].includes(stock)||
-        item.available===false||availableValue==="false"||availableValue==="0";
-      const inside=availability.includes("instock")||label.includes("موجود")||
-        ["in_stock","instock","available"].includes(stock)||item.available===true||
-        availableValue==="true"||availableValue==="1";
+      const availableValue=String(item.available??item.is_available??"").trim().toLowerCase();
+      const quantityValues=[item.stock,item.quantity,item.qty,item.remaining,item.available_quantity]
+        .map(v=>v===null||v===undefined||v===""?null:Number(v)).filter(v=>v!==null);
+      const out=availability.includes("outofstock")||availability.includes("out_of_stock")||
+        availability.includes("sold_out")||availability.includes("unavailable")||
+        label.includes("ناموجود")||
+        ["out_of_stock","outofstock","sold_out","unavailable","not_available","disabled","inactive"].includes(stock)||
+        item.available===false||item.is_available===false||
+        availableValue==="false"||availableValue==="0"||
+        quantityValues.some(v=>Number.isFinite(v)&&v<=0);
+      const inside=availability.includes("instock")||availability.includes("in_stock")||
+        label.includes("موجود")||
+        ["in_stock","instock","available","active"].includes(stock)||
+        item.available===true||item.is_available===true||
+        availableValue==="true"||availableValue==="1"||
+        quantityValues.some(v=>Number.isFinite(v)&&v>0);
       return out?false:inside?true:true;
     }
     function countAvailableAmounts(product){
