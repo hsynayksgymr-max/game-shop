@@ -3341,7 +3341,7 @@
       const amount=variant?.amounts?.find(x=>String(x.value)===String(selectedAmount));
       if(!variant||!variant.detailsLoaded){showCartError("اطلاعات بسته‌های این محصول کامل دریافت نشده است؛ دوباره تلاش کن.");return;}
       if(!amount){showCartError("بسته انتخاب‌شده در فهرست این محصول پیدا نشد؛ پنجره محصول را دوباره باز کن.");return;}
-      if(amount.available!==true){showCartError("این بسته در وریا قابل سفارش نیست؛ بستهٔ موجود دیگری را انتخاب کن.");return;}
+      if(amount.available!==true){showCartError("این بسته در حال حاضر قابل سفارش نیست؛ بستهٔ موجود دیگری را انتخاب کن.");return;}
       applyProductRegion(currentProduct,{gameCode:variant.code});
       cartItem={product:currentProduct,amount,region:{...noServerOption,gameCode:variant.code,variantCode:variant.code},variant};
       saveCart();closeProductModal();openCart();
@@ -3428,7 +3428,7 @@
       const input=getPrimaryPlayerInput(),value=String(input?.value||"").trim();
       if(!value){playerValidationState="idle";playerValidationData=null;setPlayerValidation("","");return;}
       if(value.length<3){playerValidationState="idle";setPlayerValidation("checking","شناسه را کامل وارد کن تا بررسی شود.");return;}
-      playerValidationState="checking";setPlayerValidation("checking","در حال بررسی شناسه با سرویس وریا...");
+      playerValidationState="checking";setPlayerValidation("checking","در حال بررسی شناسه بازیکن...");
       playerValidationTimer=setTimeout(()=>validatePlayerId(value),700);
     }
     async function validatePlayerId(value){
@@ -3457,7 +3457,7 @@
           const playerName=extractValidatedPlayerName(data);
           playerValidationState="valid";playerValidationValue=value;
           playerValidationData={verified:true,player_id:value,player_name:playerName||null,checked_at:new Date().toISOString(),source:"Warya API"};
-          setPlayerValidation("valid",playerName?"✓ آیدی تأیید شد؛ نام بازیکن هم دریافت شد.":"✓ آیدی تأیید شد؛ وریا نام بازیکن را در پاسخ برنگرداند.",playerName);
+          setPlayerValidation("valid",playerName?"✓ آیدی تأیید شد؛ نام بازیکن هم دریافت شد.":"✓ آیدی تأیید شد؛ نام بازیکن دریافت نشد.",playerName);
           return;
         }
         if(invalidCode||response.status===422||code==="VALIDATION_FAILED"||code==="INVALID_REQUEST"){
@@ -3467,16 +3467,16 @@
           }else if(hasPlayerIdError){
             setPlayerValidation("invalid","✕ آیدی بازیکن معتبر نیست؛ شناسه را دوباره بررسی کن.");
           }else{
-            setPlayerValidation("invalid","✕ اطلاعات بازی، منطقه یا آیدی توسط وریا پذیرفته نشد؛ هر سه مورد را بررسی کن.");
+            setPlayerValidation("invalid","✕ اطلاعات بازی، منطقه یا آیدی تأیید نشد؛ هر سه مورد را بررسی کن.");
           }
           return;
         }
         playerValidationState="error";playerValidationValue="";playerValidationData=null;
         if(response.status===503||response.status===429||response.status>=500)setPlayerValidation("error","سرویس بررسی موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن.");
-        else if(response.status===403)setPlayerValidation("error","مجوز اعتبارسنجی وریا فعال نیست؛ دسترسی players:validate باید فعال شود.");
+        else if(response.status===403)setPlayerValidation("error","امکان بررسی خودکار شناسه فعال نیست؛ اطلاعات را دوباره بررسی کن.");
         else if(response.status===404)setPlayerValidation("error","مسیر اعتبارسنجی در Worker تعریف نشده یا به آدرس اشتباه وصل است.");
         else setPlayerValidation("error",data.message||data.error?.message||"بررسی شناسه ناموفق بود؛ دوباره تلاش کن.");
-      }catch(error){if(seq===playerValidationSequence&&(error.name!=="AbortError"||validationTimedOut)){playerValidationState="error";playerValidationValue="";playerValidationData=null;setPlayerValidation("error",validationTimedOut?"بررسی شناسه بیش از ۱۵ ثانیه طول کشید؛ اتصال وریا کند یا پاسخ‌گو نیست. دوباره تلاش کن.":"اتصال به سرویس بررسی برقرار نشد؛ کمی بعد دوباره تلاش کن.");}}
+      }catch(error){if(seq===playerValidationSequence&&(error.name!=="AbortError"||validationTimedOut)){playerValidationState="error";playerValidationValue="";playerValidationData=null;setPlayerValidation("error",validationTimedOut?"بررسی شناسه بیش از ۱۵ ثانیه طول کشید؛ اتصال وریا کند یا پاسخ‌گو نیست. دوباره تلاش کن.":"ارتباط با سرویس بررسی برقرار نشد؛ کمی بعد دوباره تلاش کن.");}}
       finally{clearTimeout(validationTimeout);if(seq===playerValidationSequence)playerValidationController=null;}
     }
     const BANK_PAYMENT={bank:"بانک ملی ایران",owner:"مهین سلیمانی پورشیخ شبانی",card:"6037997597252742",iban:"IR840170000000225638540006"};
@@ -3634,7 +3634,7 @@
           return null;
         }
         const primary=getPrimaryPlayerInput(),primaryValue=String(primary?.value||"").trim();
-        if(!primaryValue||playerValidationState!=="valid"||playerValidationValue!==primaryValue){document.getElementById("checkoutNote").textContent=playerValidationState==="invalid"?"آیدی واردشده معتبر نیست؛ آن را اصلاح کن.":"ابتدا آیدی بازیکن را وارد کن و منتظر تأیید سبزرنگ وریا بمان.";primary?.focus();return null;}
+        if(!primaryValue||playerValidationState!=="valid"||playerValidationValue!==primaryValue){document.getElementById("checkoutNote").textContent=playerValidationState==="invalid"?"آیدی واردشده معتبر نیست؛ آن را اصلاح کن.":"ابتدا آیدی بازیکن را وارد کن و منتظر تأیید سبزرنگ شناسه بمان.";primary?.focus();return null;}
       }
       const payment=getSelectedPayment();
       if(!payment){document.getElementById("checkoutNote").textContent="لطفاً روش پرداخت را انتخاب کن.";document.getElementById("paymentStep").scrollIntoView({behavior:"smooth",block:"center"});return null;}
@@ -3930,7 +3930,7 @@
       return [];
     }
     function safeText(value, fallback=""){
-      return String(value??fallback).replace(/[<>]/g,"");
+      return String(value??fallback).replace(/[<>]/g,"").replace(/warya|وریـا|وریا/gi,"سرویس تأمین کالا");
     }
     function gameCodeOf(g){return String(g.code??g.game_code??g.slug??g.game_id??g.product_id??g.id??g.uuid??g.identifier??"").trim();}
     function gameNameOf(g){return String(g.name_fa||g.name||g.title||g.game_name||g.label||g.code||g.id||"بازی").trim();}
@@ -4023,7 +4023,7 @@
       return [];
     }
     function safeText(value, fallback=""){
-      return String(value??fallback).replace(/[<>]/g,"");
+      return String(value??fallback).replace(/[<>]/g,"").replace(/warya|وریـا|وریا/gi,"سرویس تأمین کالا");
     }
     function gameCodeOf(g){return String(g.code??g.game_code??g.slug??g.game_id??g.product_id??g.id??g.uuid??g.identifier??"").trim();}
     function gameNameOf(g){return String(g.name_fa||g.name||g.title||g.game_name||g.label||g.code||g.id||"بازی").trim();}
@@ -4265,10 +4265,10 @@
         element.textContent="اطلاعات این رجین کامل دریافت نشده است؛ لطفاً دوباره تلاش کن.";
         element.classList.add("stock-warning");
       }else if(total===0){
-        element.textContent="وریا هیچ بستهٔ قیمت‌دار برای این محصول برنگرداند؛ فعلاً امکان سفارش وجود ندارد.";
+        element.textContent="برای این محصول بستهٔ قیمت‌دار موجود نیست؛ فعلاً امکان سفارش وجود ندارد.";
         element.classList.add("stock-warning");
       }else if(available===0){
-        element.textContent=prefix+"هر "+total.toLocaleString("fa-IR")+" بستهٔ این محصول در وریا ناموجود است؛ فعلاً امکان سفارش وجود ندارد.";
+        element.textContent=prefix+"هر "+total.toLocaleString("fa-IR")+" بستهٔ این محصول ناموجود است؛ فعلاً امکان سفارش وجود ندارد.";
         element.classList.add("stock-warning");
       }else if(available<total){
         element.textContent=prefix+available.toLocaleString("fa-IR")+" عدد از "+total.toLocaleString("fa-IR")+" بسته موجود است. بسته‌های ناموجود با برچسب «ناموجود» مشخص شده‌اند و قابل انتخاب نیستند.";
@@ -4318,7 +4318,7 @@
       if(product.catalogueLoaded)return product;
       let loaded=0;const total=product.variants.length;
       for(const variant of product.variants){try{await loadVariantDetails(variant);loaded++;}catch(error){variant.loadError=String(error?.message||"خطای دریافت اطلاعات");}}
-      if(!loaded)throw new Error("اطلاعات بسته‌های این محصول از وریا دریافت نشد.");
+      if(!loaded)throw new Error("دریافت اطلاعات بسته‌های این محصول ناموفق بود.");
       product.regionChoices=[];product.catalogueTotal=product.variants.reduce((sum,v)=>sum+(v.catalogueTotal||0),0);
       const prices=product.variants.flatMap(v=>(v.availableAmounts||v.amounts||[]).filter(a=>a.available!==false).map(a=>Number(a.price)||0)).filter(Boolean);
       product.minPrice=prices.length?Math.min(...prices):0;product.maxPrice=prices.length?Math.max(...prices):0;
@@ -4476,7 +4476,7 @@
       const amounts=product.amounts||[];
       const availableAmounts=amounts.filter(item=>item.available!==false);
       if(!amounts.length){
-        amountSelect.innerHTML='<option value="" selected disabled>بسته‌ای از وریا دریافت نشد</option>';
+        amountSelect.innerHTML='<option value="" selected disabled>بسته‌ای دریافت نشد</option>';
         selectedAmount="";
         return;
       }
@@ -4509,7 +4509,7 @@
       const canOrder=!!amount&&amount.available===true&&product.available&&product.variants?.[0]?.detailsLoaded;
       document.getElementById("selectedVariantPrice").textContent=amount?(amount.available!==true?"این بسته ناموجود است":formatToman(amount.price)+"  |  $"+Number(amount.usd||0).toFixed(6)):"—";
       document.getElementById("modalAddToCart").disabled=!canOrder;
-      if(amount&&amount.available!==true){const status=document.getElementById("modalLoadStatus");status.textContent="این بسته در وریا ناموجود است؛ یک بستهٔ موجود را انتخاب کن.";status.classList.add("stock-warning");status.classList.remove("stock-ok");}
+      if(amount&&amount.available!==true){const status=document.getElementById("modalLoadStatus");status.textContent="این بسته ناموجود است؛ یک بستهٔ موجود را انتخاب کن.";status.classList.add("stock-warning");status.classList.remove("stock-ok");}
     }
 
     async function openProductModal(id){
