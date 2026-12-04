@@ -4536,6 +4536,7 @@
       try{
         await loadProductDetails(product);
         if(currentProduct!==product)return;
+        document.getElementById("modalDescription").textContent=product.description||"";
         const prices=product.amounts.filter(x=>x.available!==false).map(x=>Number(x.price)||0).filter(Boolean);
         const min=prices.length?Math.min(...prices):0,max=prices.length?Math.max(...prices):0;
         const availableCount=countAvailableAmounts(product),totalCount=(product.amounts||[]).length;
