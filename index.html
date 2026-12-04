@@ -1634,7 +1634,7 @@
     .cart-body{flex:1;overflow:auto;padding:20px 0}.cart-empty{text-align:center;color:#777;padding:65px 15px}.cart-empty span{display:block;font-size:38px;margin-bottom:12px}.cart-empty strong{display:block;color:#fff;font-size:15px}.cart-empty p{font-size:11px;margin-top:5px}
     .cart-item{padding:17px;border:1px solid rgba(255,255,255,.08);border-radius:13px;background:#141415}.cart-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.cart-item h3{font-size:14px;line-height:1.8}.cart-remove{border:0;background:transparent;color:#ff727c;font-size:17px;cursor:pointer}
     .cart-meta{display:grid;gap:7px;margin-top:13px;color:#999;font-size:10px}.cart-meta b{color:#fff}
-    .cart-error{display:none;margin-top:15px;padding:11px 13px;border-radius:9px;border:1px solid rgba(255,75,87,.35);background:rgba(242,44,57,.1);color:#ff7f88;font-size:10px;line-height:1.9}.cart-error.show{display:block}
+    .cart-error{display:none;position:relative;margin:15px 0 4px;padding:15px 15px 15px 44px;border-radius:12px;border:1px solid rgba(255,75,87,.8);border-right:4px solid #ff394b;background:linear-gradient(135deg,rgba(242,44,57,.24),rgba(242,44,57,.09));color:#fff;font-size:12px;font-weight:800;line-height:2;box-shadow:0 8px 26px rgba(242,44,57,.18);text-align:right}.cart-error::before{content:"!";position:absolute;right:13px;top:50%;transform:translateY(-50%);width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#ff394b;color:#fff;font-size:15px;font-weight:1000}.cart-error.show{display:block;animation:cartErrorIn .22s ease-out}@keyframes cartErrorIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
     .cart-footer{display:grid;gap:9px;padding-top:18px;border-top:1px solid var(--border)}.cart-footer .btn{width:100%}
     .cart-fab{position:fixed;z-index:95;right:24px;bottom:24px;min-width:54px;height:54px;padding:0 15px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid rgba(242,44,57,.4);border-radius:15px;background:#151516;color:#fff;box-shadow:0 12px 40px rgba(0,0,0,.45),0 0 25px rgba(242,44,57,.1);font-size:17px;transition:var(--transition)}
     .cart-fab:hover{transform:translateY(-4px);border-color:var(--red)}.cart-fab span{min-width:20px;height:20px;padding:0 5px;display:grid;place-items:center;border-radius:99px;background:var(--red);color:#fff;font-size:9px;font-weight:900}
@@ -3216,11 +3216,16 @@
     function formatToman(v){return `${Number(v||0).toLocaleString("fa-IR")} تومان`;}
     function showCartError(msg){
       const e=document.getElementById("cartError");
-      e.textContent=msg;e.classList.add("show");
-      clearTimeout(showCartError.t);
-      showCartError.t=setTimeout(()=>e.classList.remove("show"),4200);
+      e.textContent=msg;
+      e.classList.add("show");
+      e.setAttribute("aria-live","assertive");
+      e.scrollIntoView({behavior:"smooth",block:"nearest"});
     }
-    function clearCartError(){document.getElementById("cartError").classList.remove("show");}
+    function clearCartError(){
+      const e=document.getElementById("cartError");
+      e.classList.remove("show");
+      e.textContent="";
+    }
 
     let pendingCartRestore=null;
     function saveCart(){
@@ -3315,15 +3320,29 @@
 
     function addToCart(){
       if(!currentProduct)return;
-      if(cartItem){showCartError("سبد خرید فقط ظرفیت یک محصول را دارد. ابتدا محصول فعلی را حذف کن، سپس محصول جدید را اضافه کن.");openCart();return;}
-      const region=currentProduct.regionChoices?.length?currentProduct.regionChoices.find(x=>x.key===selectedRegion):noServerOption;
-      if(currentProduct.regionChoices?.length&&!region){showCartError("ابتدا رجین یا سرور اکانت را انتخاب کن.");return;}
-      const variant=region?currentProduct.variants.find(x=>x.code===region.gameCode):currentProduct.activeVariant||currentProduct.variants[0];
-      const amount=variant?.amounts?.find(x=>String(x.value)===String(selectedAmount));
-      if(!amount||!variant){showCartError("برای رجین انتخاب‌شده بستهٔ قابل سفارش وجود ندارد؛ رجین دیگری را انتخاب کن.");return;}
-      if(!variant.detailsLoaded){showCartError("اطلاعات همین رجین کامل دریافت نشده است؛ لطفاً دوباره پنجره محصول را باز کن.");return;}
-      if(amount.available===false){showCartError("این بسته در وریا ناموجود است؛ بستهٔ دیگری را انتخاب کن.");return;}
+      const fail=(message)=>{
+        // Open and render the drawer first; renderCart clears old messages.
+        openCart();
+        showCartError(message);
+        const status=document.getElementById("modalLoadStatus");
+        if(status){status.textContent=message;status.classList.add("stock-warning");status.classList.remove("stock-ok");}
+      };
+      if(cartItem){fail("سبد خرید فقط یک محصول می‌پذیرد. ابتدا همین سفارش را ثبت و خریداری کن؛ سپس می‌توانی محصول دیگری انتخاب کنی.");return;}
+      const choices=currentProduct.regionChoices||[];
+      const region=choices.length?choices.find(x=>String(x.key)===String(document.getElementById("modalRegion").value||selectedRegion)):noServerOption;
+      if(choices.length&&!region){fail("برای افزودن محصول، ابتدا رجین یا سرور اکانت را انتخاب کن.");return;}
+      const variantCode=region?.gameCode||currentProduct.activeVariant?.code||currentProduct.code;
+      const variant=currentProduct.variants.find(x=>String(x.code)===String(variantCode));
+      const amountValue=String(document.getElementById("modalAmount").value||selectedAmount||"");
+      const amount=variant?.amounts?.find(x=>String(x.value)===amountValue);
+      if(!variant){fail("نسخه انتخاب‌شده پیدا نشد. پنجره محصول را ببند و دوباره باز کن.");return;}
+      if(!variant.detailsLoaded){fail("اطلاعات این رجین هنوز کامل دریافت نشده است. رجین دیگری انتخاب کن یا دوباره تلاش کن.");return;}
+      if(!amount){fail("بسته انتخاب‌شده با فهرست همین رجین هماهنگ نیست. لطفاً رجین و بسته را دوباره انتخاب کن.");return;}
+      if(amount.available!==true){fail("این بسته در حال حاضر در وریا قابل سفارش نیست. بستهٔ دیگری را انتخاب کن.");return;}
+      if(!variant.available){fail("در رجین انتخاب‌شده بستهٔ موجودی وجود ندارد. رجین دیگری را انتخاب کن.");return;}
       applyProductRegion(currentProduct,region||{gameCode:variant.code});
+      selectedRegion=region?.key||"";
+      selectedAmount=amount.value;
       cartItem={product:currentProduct,amount,region:region||{...noServerOption,gameCode:variant.code,variantCode:variant.code},variant};
       saveCart();closeProductModal();openCart();
     }
@@ -4542,7 +4561,8 @@
       }
       selectedAmount=document.getElementById("modalAmount").value;
       const amount=product.amounts.find(x=>x.value===selectedAmount);
-      const canOrder=!!amount&&amount.available!==false&&product.available&&!product.partialRegionLoad;
+      const activeVariant=product.activeVariant||product.variants?.find(v=>v.code===product.code);
+      const canOrder=!!amount&&amount.available!==false&&!!activeVariant?.detailsLoaded&&!!activeVariant?.available;
       document.getElementById("selectedVariantPrice").textContent=amount?(amount.available===false?"این بسته ناموجود است":formatToman(amount.price)+"  |  $"+Number(amount.usd||0).toFixed(6)):"—";
       document.getElementById("modalAddToCart").disabled=!canOrder||(choices.length>1&&!selectedRegion);
       if(amount&&amount.available===false){
@@ -4607,8 +4627,9 @@
         }else updateStockNotice(status,product);
         renderProducts();
         const selectedAmountObj=product.amounts.find(x=>x.value===selectedAmount);
-        addButton.disabled=!!product.partialRegionLoad||!product.available||!selectedAmountObj||selectedAmountObj.available===false||(product.regionChoices.length>1&&!selectedRegion);
-        addButton.textContent=product.partialRegionLoad?"فهرست رجین‌ها ناقص است":!product.available?"تمام بسته‌ها ناموجودند":needsRegion?"ابتدا انتخاب رجین":"افزودن به سبد خرید";
+        const activeVariant=product.activeVariant||product.variants?.find(v=>v.code===product.code);
+        addButton.disabled=!activeVariant?.detailsLoaded||!activeVariant?.available||!selectedAmountObj||selectedAmountObj.available===false||(product.regionChoices.length>1&&!selectedRegion);
+        addButton.textContent=!activeVariant?.detailsLoaded?"اطلاعات این رجین دریافت نشد":!activeVariant?.available?"بسته‌ای در این رجین موجود نیست":needsRegion&&!selectedRegion?"ابتدا انتخاب رجین":"افزودن به سبد خرید";
       }catch(error){
         if(currentProduct!==product)return;
         status.textContent=`دریافت اطلاعات ناموفق بود: ${safeText(error.message)} — برای تلاش دوباره پنجره را ببند و دوباره باز کن.`;
