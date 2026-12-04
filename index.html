@@ -1561,6 +1561,9 @@
       text-align: center;
       margin-top: 13px;
     }
+    .modal-cart-notice{display:none;margin:12px 0;padding:12px 14px;border:1px solid rgba(242,44,57,.48);border-right:4px solid #f22c39;border-radius:11px;background:rgba(242,44,57,.10);color:#ffdadd;line-height:1.95;font-size:13px;font-weight:750;box-shadow:0 8px 24px rgba(0,0,0,.16)}
+    .modal-cart-notice.show{display:block;animation:modalNoticeIn .22s ease-out}
+    @keyframes modalNoticeIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
     .modal-note.stock-warning{color:#ff9a9f;padding:10px 12px;border:1px solid rgba(242,44,57,.3);border-radius:9px;background:rgba(242,44,57,.075);line-height:1.9;font-weight:700}
     .modal-note.stock-ok{color:#65dca7;padding:8px 10px;border:1px solid rgba(66,217,155,.2);border-radius:9px;background:rgba(66,217,155,.045);line-height:1.9}
 
@@ -2860,7 +2863,7 @@
 
       <h2 class="modal-title" id="modalTitle"></h2>
 
-      <p class="modal-description" id="modalDescription"></p>
+      <p class="modal-description" id="modalDescription"></p>\n      <div id="modalCartNotice" class="modal-cart-notice" role="alert" aria-live="assertive"></div>
 
       <div class="modal-info">
         <div class="modal-info-item"><small>بازه قیمت</small><strong id="modalPrice"></strong></div>
@@ -3313,9 +3316,16 @@
 
     function openProductOrder(product){if(product)openProductModal(product.id);}
 
-    function addToCart(){
+    function showSecondProductNotice(){
+      const notice=document.getElementById("modalCartNotice");
+      if(!notice)return;
+      notice.innerHTML="<strong>چرا نمی‌توانی محصول دوم را اضافه کنی؟</strong><br>در حال حاضر سبد خریدت یک محصول دارد و هر سفارش فقط شامل یک محصول است.<br><strong>الان چه کار کنی؟</strong><br>اگر می‌خواهی همین سفارش را ادامه بدهی، پنجره این محصول را ببند و از سبد خرید «ادامه ثبت سفارش» را بزن. اگر می‌خواهی محصول دیگری بخری، اول سفارش فعلی را ثبت کن؛ بعد از خالی شدن سبد، محصول جدید را انتخاب کن.";
+      notice.classList.add("show");
+      notice.scrollIntoView({behavior:"smooth",block:"nearest"});
+    }
+\n    function addToCart(){
       if(!currentProduct)return;
-      if(cartItem){showCartError("سبد خرید فقط یک محصول می‌پذیرد. ابتدا سفارش فعلی را ثبت کن.");return;}
+      if(cartItem){showSecondProductNotice();return;}
       const variant=currentProduct.variants?.[0];
       const amount=variant?.amounts?.find(x=>String(x.value)===String(selectedAmount));
       if(!variant||!variant.detailsLoaded){showCartError("اطلاعات بسته‌های این محصول کامل دریافت نشده است؛ دوباره تلاش کن.");return;}
