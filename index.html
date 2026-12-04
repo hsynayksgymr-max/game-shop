@@ -3456,7 +3456,7 @@
         if(response.ok&&success&&(data.valid===true||data.data?.valid===true||data.valid===undefined&&data.data?.valid===undefined)){
           const playerName=extractValidatedPlayerName(data);
           playerValidationState="valid";playerValidationValue=value;
-          playerValidationData={verified:true,player_id:value,player_name:playerName||null,checked_at:new Date().toISOString(),source:"Warya API"};
+          playerValidationData={verified:true,player_id:value,player_name:playerName||null,checked_at:new Date().toISOString(),source:"automatic_validation"};
           setPlayerValidation("valid",playerName?"✓ آیدی تأیید شد؛ نام بازیکن هم دریافت شد.":"✓ آیدی تأیید شد؛ نام بازیکن دریافت نشد.",playerName);
           return;
         }
@@ -3476,7 +3476,7 @@
         else if(response.status===403)setPlayerValidation("error","امکان بررسی خودکار شناسه فعال نیست؛ اطلاعات را دوباره بررسی کن.");
         else if(response.status===404)setPlayerValidation("error","مسیر اعتبارسنجی در Worker تعریف نشده یا به آدرس اشتباه وصل است.");
         else setPlayerValidation("error",data.message||data.error?.message||"بررسی شناسه ناموفق بود؛ دوباره تلاش کن.");
-      }catch(error){if(seq===playerValidationSequence&&(error.name!=="AbortError"||validationTimedOut)){playerValidationState="error";playerValidationValue="";playerValidationData=null;setPlayerValidation("error",validationTimedOut?"بررسی شناسه بیش از ۱۵ ثانیه طول کشید؛ اتصال وریا کند یا پاسخ‌گو نیست. دوباره تلاش کن.":"ارتباط با سرویس بررسی برقرار نشد؛ کمی بعد دوباره تلاش کن.");}}
+      }catch(error){if(seq===playerValidationSequence&&(error.name!=="AbortError"||validationTimedOut)){playerValidationState="error";playerValidationValue="";playerValidationData=null;setPlayerValidation("error",validationTimedOut?"بررسی شناسه بیش از ۱۵ ثانیه طول کشید؛ اتصال بررسی شناسه کند یا پاسخ‌گو نیست. دوباره تلاش کن.":"ارتباط با سرویس بررسی برقرار نشد؛ کمی بعد دوباره تلاش کن.");}}
       finally{clearTimeout(validationTimeout);if(seq===playerValidationSequence)playerValidationController=null;}
     }
     const BANK_PAYMENT={bank:"بانک ملی ایران",owner:"مهین سلیمانی پورشیخ شبانی",card:"6037997597252742",iban:"IR840170000000225638540006"};
@@ -4144,7 +4144,7 @@
         .replace(/[\u064B-\u065F\u0670]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
     }
     function buildGameProducts(categoryRows){
-      // هر ردیف وریا یک محصول مستقل است؛ نسخه‌های منطقه‌ای ادغام نمی‌شوند.
+      // هر ردیف کاتالوگ یک محصول مستقل است؛ نسخه‌های منطقه‌ای ادغام نمی‌شوند.
       const products=[],seen=new Set();
       for(const row of categoryRows){
         const code=gameCodeOf(row);if(!code||seen.has(code))continue;seen.add(code);
@@ -4297,7 +4297,7 @@
           usd,basePrice:price.base,profit:price.profit,totalPrice:price.total,price:price.total,
           available,availabilityLabel:available?"موجود":"ناموجود",kind:item.kind||"",raw:item};
       }).filter(x=>x&&x.value);
-      // Keep sold-out packages visible so customers see their real Warya stock state.
+      // Keep sold-out packages visible so customers can see their current stock state.
       variant.amounts=amounts;
       variant.availableAmounts=amounts.filter(x=>x.available);
       variant.playerFields=servers.length?fields.filter(f=>!/^(server_?id|server|region_?id|region)$/i.test(String(f.key||""))):fields;
