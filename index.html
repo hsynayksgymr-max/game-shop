@@ -2229,6 +2229,15 @@
 </head>
 
 <body>
+  <div id="izOfflineScreen" hidden role="alertdialog" aria-modal="true" aria-labelledby="izOfflineTitle" style="position:fixed;inset:0;z-index:100001;background:rgba(5,5,6,.97);align-items:center;justify-content:center;padding:24px;text-align:center">
+    <div style="max-width:560px;border:1px solid rgba(242,44,57,.45);border-radius:22px;padding:34px 26px;background:linear-gradient(145deg,#171719,#090909);box-shadow:0 20px 80px #000">
+      <div style="font-size:42px;color:#f22c39">⌁</div>
+      <h1 id="izOfflineTitle" style="font-size:24px;margin:12px 0;color:#fff">اتصال اینترنت قطع شده است</h1>
+      <p style="color:#c7c7c7;line-height:2">ارتباط دستگاه شما با شبکه قطع شده؛ به همین دلیل دریافت محصولات، بررسی شناسه و ثبت یا پیگیری سفارش موقتاً ممکن نیست. اتصال اینترنت را بررسی کن. پس از وصل‌شدن، این پیام خودکار بسته می‌شود.</p>
+      <p id="izOfflineReason" style="color:#ff9ca5;line-height:1.8">دلیل: مرورگر اعلام کرده دستگاه آفلاین است.</p>
+    </div>
+  </div>
+
   <div id="izMaintenanceScreen" hidden style="position:fixed;inset:0;z-index:100000;background:#080808;align-items:center;justify-content:center;padding:24px;text-align:center"><div style="max-width:560px;border:1px solid rgba(242,44,57,.4);border-radius:22px;padding:36px 26px;background:linear-gradient(145deg,#171719,#090909);box-shadow:0 20px 80px #000"><div style="font-size:42px;color:#f22c39">⚙</div><h1 style="font-size:25px;margin:12px 0;color:#fff">در حال بروزرسانی ITEMZONE</h1><p id="izMaintenanceMessage" style="color:#c7c7c7;line-height:2">سایت در حال بروزرسانی است. لطفاً ساعاتی دیگر مجدداً امتحان کنید.</p></div></div>
 
   <div class="iz-market-ticker" aria-label="تابلوی قیمت لحظه‌ای بازار">
@@ -2340,11 +2349,6 @@
               مشاهده محصولات
               <span>←</span>
             </a>
-          </div>
-
-          <div class="service-only">
-            <strong>توجه:</strong> ITEMZONE فقط خدمات <strong>شارژ واحد پولی بازی‌ها</strong> را ارائه می‌دهد؛
-            فروش اشتراک، محصول فیزیکی یا خدمات دیگر نداریم.
           </div>
 
           <div class="hero-footnote">
@@ -3412,7 +3416,9 @@
       if(isVoucherCartItem())return;
       const seq=++playerValidationSequence,input=getPrimaryPlayerInput();
       if(!cartItem||!input||String(input.value||"").trim()!==value)return;
+      if(playerValidationController)playerValidationController.abort();
       const controller=new AbortController();playerValidationController=controller;
+      const validationTimeout=setTimeout(()=>controller.abort(),15000);
       const fields=readPlayerFields(),body={game:String(cartItem.variant?.code||cartItem.region?.gameCode||cartItem.product.code||cartItem.product.id||""),player_id:value};
       if(cartItem.region?.serverId!=null)body.server_id=String(cartItem.region.serverId);
       const charField=fields.find(f=>/charname|character_?name|nickname/i.test(String(f.key||"")));if(charField?.value)body.charname=charField.value;
@@ -3452,7 +3458,7 @@
         else if(response.status===404)setPlayerValidation("error","مسیر اعتبارسنجی در Worker تعریف نشده یا به آدرس اشتباه وصل است.");
         else setPlayerValidation("error",data.message||data.error?.message||"بررسی شناسه ناموفق بود؛ دوباره تلاش کن.");
       }catch(error){if(error.name!=="AbortError"&&seq===playerValidationSequence){playerValidationState="error";playerValidationValue="";playerValidationData=null;setPlayerValidation("error","اتصال به سرویس بررسی برقرار نشد؛ کمی بعد دوباره تلاش کن.");}}
-      finally{if(seq===playerValidationSequence)playerValidationController=null;}
+      finally{clearTimeout(validationTimeout);if(seq===playerValidationSequence)playerValidationController=null;}
     }
     const BANK_PAYMENT={bank:"بانک ملی ایران",owner:"مهین سلیمانی پورشیخ شبانی",card:"6037997597252742",iban:"IR840170000000225638540006"};
     const CRYPTO_PAYMENT={
@@ -5106,6 +5112,27 @@
       }catch(error){console.warn("ITEMZONE maintenance status could not be checked",error);}
     }
     checkItemzoneMaintenance();
+
+    // Show a blocking, explanatory screen whenever the browser reports loss of connectivity.
+    (() => {
+      const screen=document.getElementById("izOfflineScreen");
+      const reason=document.getElementById("izOfflineReason");
+      if(!screen)return;
+      const show=()=>{
+        screen.hidden=false;
+        screen.style.display="flex";
+        document.body.style.overflow="hidden";
+        if(reason)reason.textContent="دلیل: مرورگر اعلام کرده دستگاه آفلاین است.";
+      };
+      const hide=()=>{
+        screen.hidden=true;
+        screen.style.display="none";
+        document.body.style.overflow="";
+      };
+      window.addEventListener("offline",show);
+      window.addEventListener("online",hide);
+      if(navigator.onLine===false)show();
+    })();
 
     /* =========================================
        CLICK SOUND — works after first user gesture
