@@ -2870,14 +2870,14 @@
       <p id="modalLoadStatus" class="modal-note" aria-live="polite">برای دریافت بسته‌ها کمی صبر کن…</p>
 
       <div class="order-fields">
-        <label class="order-field" id="modalRegionField"><span>رجین اکانت / سرور</span><select id="modalRegion"></select><small>ابتدا رجین درست اکانت را انتخاب کن؛ بسته و قیمت بر اساس همین انتخاب بارگذاری می‌شود.</small></label>
+        
         <label class="order-field"><span>مقدار / بسته</span><select id="modalAmount"></select></label>
       </div>
 
       <div class="selected-variant" id="selectedVariant"><span>قیمت این انتخاب</span><strong id="selectedVariantPrice">—</strong></div>
 
       <button class="btn btn-primary modal-order" id="modalAddToCart">افزودن به سبد خرید</button>
-      <p class="modal-note">برای هر سفارش فقط <b>یک محصول، یک مقدار و یک رجین</b> قابل انتخاب است.</p>
+      <p class="modal-note">برای هر سفارش فقط <b>یک محصول و یک بسته</b> قابل انتخاب است.</p>
 
     </div>
 
@@ -3315,16 +3315,14 @@
 
     function addToCart(){
       if(!currentProduct)return;
-      if(cartItem){showCartError("سبد خرید فقط ظرفیت یک محصول را دارد. ابتدا محصول فعلی را حذف کن، سپس محصول جدید را اضافه کن.");openCart();return;}
-      const region=currentProduct.regionChoices?.length?currentProduct.regionChoices.find(x=>x.key===selectedRegion):noServerOption;
-      if(currentProduct.regionChoices?.length&&!region){showCartError("ابتدا رجین یا سرور اکانت را انتخاب کن.");return;}
-      const variant=region?currentProduct.variants.find(x=>x.code===region.gameCode):currentProduct.activeVariant||currentProduct.variants[0];
+      if(cartItem){showCartError("سبد خرید فقط یک محصول می‌پذیرد. ابتدا سفارش فعلی را ثبت کن.");return;}
+      const variant=currentProduct.variants?.[0];
       const amount=variant?.amounts?.find(x=>String(x.value)===String(selectedAmount));
-      if(!amount||!variant){showCartError("برای رجین انتخاب‌شده بستهٔ قابل سفارش وجود ندارد؛ رجین دیگری را انتخاب کن.");return;}
-      if(!variant.detailsLoaded){showCartError("اطلاعات همین رجین کامل دریافت نشده است؛ لطفاً دوباره پنجره محصول را باز کن.");return;}
-      if(amount.available===false){showCartError("این بسته در وریا ناموجود است؛ بستهٔ دیگری را انتخاب کن.");return;}
-      applyProductRegion(currentProduct,region||{gameCode:variant.code});
-      cartItem={product:currentProduct,amount,region:region||{...noServerOption,gameCode:variant.code,variantCode:variant.code},variant};
+      if(!variant||!variant.detailsLoaded){showCartError("اطلاعات بسته‌های این محصول کامل دریافت نشده است؛ دوباره تلاش کن.");return;}
+      if(!amount){showCartError("بسته انتخاب‌شده در فهرست این محصول پیدا نشد؛ پنجره محصول را دوباره باز کن.");return;}
+      if(amount.available!==true){showCartError("این بسته در وریا قابل سفارش نیست؛ بستهٔ موجود دیگری را انتخاب کن.");return;}
+      applyProductRegion(currentProduct,{gameCode:variant.code});
+      cartItem={product:currentProduct,amount,region:{...noServerOption,gameCode:variant.code,variantCode:variant.code},variant};
       saveCart();closeProductModal();openCart();
     }
 
@@ -4123,35 +4121,19 @@
         .replace(/[\u064B-\u065F\u0670]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
     }
     function buildGameProducts(categoryRows){
-      const map=new Map();
+      // هر ردیف وریا یک محصول مستقل است؛ نسخه‌های منطقه‌ای ادغام نمی‌شوند.
+      const products=[],seen=new Set();
       for(const row of categoryRows){
-        const code=gameCodeOf(row);if(!code)continue;
+        const code=gameCodeOf(row);if(!code||seen.has(code))continue;seen.add(code);
         const categoryKey=normalizeCategoryKey(row,row.__izCategory||"topup");
         const category=CATALOG_CATEGORIES.find(c=>c.key===categoryKey)||CATALOG_CATEGORIES[0];
-        const info=gameFamilyInfo(row),shelf=String(row.shelf||"").toLowerCase(),delivery=String(row.delivery||"unknown").toLowerCase();
-        const familyKey=[category.key,shelf,delivery,normalizeGameFamilyKey(info.baseName)].join("|");
-        if(!map.has(familyKey))map.set(familyKey,{
-          // Stable across API row ordering and unique across category/shelf/delivery families.
-          id:"family_"+familyKey.split("|").map(part=>encodeURIComponent(part)).join("__"),familyKey,code,game:info.baseName,name:info.baseName,
-          description:"برای مشاهده بسته‌ها، رجین و قیمت هر نسخه را انتخاب کن.",
-          image:row.image||row.image_url||row.icon||"",icon:gameIconOf(row),
-          available:true,featured:false,popular:false,apiBacked:true,catalogueLoaded:false,
-          playerFields:[],serverOptions:[],regionChoices:[],requiresServer:false,amounts:[],
+        const name=gameNameOf(row),delivery=String(row.delivery||"unknown").toLowerCase();
+        const variant={code,name,regionLabel:"",rawGame:row,delivery,detailsLoaded:false,amounts:[],playerFields:[],serverOptions:[],available:false,catalogueTotal:0,loadError:""};
+        products.push({id:code,code,game:name,name,description:"برای مشاهده بسته‌ها و قیمت، این محصول را انتخاب کن.",
+          image:row.image||row.image_url||row.icon||"",icon:gameIconOf(row),available:true,featured:false,popular:false,
+          apiBacked:true,catalogueLoaded:false,playerFields:[],serverOptions:[],regionChoices:[],requiresServer:false,amounts:[],
           minPrice:0,maxPrice:0,catalogueTotal:0,categoryKey:category.key,category:category.label,
-          rawGame:row,delivery,variants:[],legacyIds:[],activeVariant:null
-        });
-        const family=map.get(familyKey);
-        for(const legacyId of [code,"family_"+category.key+"_"+code])if(!family.legacyIds.includes(legacyId))family.legacyIds.push(legacyId);
-        if(!family.variants.some(v=>v.code===code))family.variants.push({
-          code,name:gameNameOf(row),regionLabel:info.regionLabel,rawGame:row,delivery,
-          detailsLoaded:false,amounts:[],playerFields:[],serverOptions:[],available:false,
-          catalogueTotal:0,loadError:""
-        });
-      }
-      const products=[...map.values()];
-      for(const product of products){
-        if(product.variants.length>1)product.variants.forEach((v,i)=>{if(!v.regionLabel)v.regionLabel="نسخه "+(i+1)+" ("+v.code+")";});
-        else if(product.variants.length===1)product.code=product.variants[0].code;
+          rawGame:row,delivery,variants:[variant],legacyIds:[code],activeVariant:variant});
       }
       return products.sort((a,b)=>a.game.localeCompare(b.game,"fa"));
     }
@@ -4310,42 +4292,15 @@
     async function loadProductDetails(product){
       if(product.catalogueLoaded)return product;
       let loaded=0;const total=product.variants.length;
-      // Load one game variant at a time to avoid flooding Warya's catalogue API.
       for(const variant of product.variants){try{await loadVariantDetails(variant);loaded++;}catch(error){variant.loadError=String(error?.message||"خطای دریافت اطلاعات");}}
-      if(!loaded)throw new Error("اطلاعات هیچ‌یک از رجین‌های این محصول از وریا دریافت نشد.");
-      const choices=[];
-      for(const variant of product.variants){
-        if(!variant.detailsLoaded)continue;
-        if(variant.serverOptions.length){
-          for(const server of variant.serverOptions)choices.push({
-            key:encodeURIComponent(variant.code)+"::"+encodeURIComponent(server.value),
-            label:product.variants.length>1?(variant.regionLabel||variant.code)+" — "+server.label:server.label,
-            value:server.value,serverId:server.value,gameCode:variant.code,variantCode:variant.code,
-            variantLabel:variant.regionLabel||variant.name
-          });
-        }else if(product.variants.length>1)choices.push({
-          key:encodeURIComponent(variant.code),label:variant.regionLabel||variant.code,value:null,serverId:null,
-          gameCode:variant.code,variantCode:variant.code,variantLabel:variant.regionLabel||variant.name
-        });
-      }
-      product.regionChoices=choices;
-      product.catalogueTotal=product.variants.reduce((sum,v)=>sum+(v.catalogueTotal||0),0);
-      const allPrices=product.variants.flatMap(v=>(v.availableAmounts||v.amounts||[]).filter(a=>a.available!==false).map(a=>Number(a.price)||0)).filter(Boolean);
-      product.minPrice=allPrices.length?Math.min(...allPrices):0;product.maxPrice=allPrices.length?Math.max(...allPrices):0;
-      product.partialRegionLoad=loaded<total;
-      // Failed variants remain retryable when the customer closes and reopens this modal.
-      product.catalogueLoaded=!product.partialRegionLoad;product.requiresServer=choices.length>0;
-      const first=choices.length===1?choices[0]:null;
-      const initial=applyProductRegion(product,first||{gameCode:product.variants.find(v=>v.detailsLoaded)?.code});
-      // The catalogue card reflects the whole family; the order modal switches availability to the chosen variant.
-      product.anyVariantAvailable=product.variants.some(v=>v.available);
-      product.available=product.anyVariantAvailable;
-      product.description=product.variants.length>1
-        ?"نسخه و رجین اکانت را انتخاب کن؛ بسته‌ها و قیمت همان نسخه نمایش داده می‌شود."
-        :initial?.playerFields?.length
-          ?"این محصول به اطلاعات بازیکن نیاز دارد؛ مشخصات را هنگام ثبت سفارش وارد کن."
-          :choices.length?"برای این محصول سرور یا منطقهٔ اکانت را انتخاب کن."
-          :"بسته‌های قابل سفارش این محصول آماده انتخاب هستند.";
+      if(!loaded)throw new Error("اطلاعات بسته‌های این محصول از وریا دریافت نشد.");
+      product.regionChoices=[];product.catalogueTotal=product.variants.reduce((sum,v)=>sum+(v.catalogueTotal||0),0);
+      const prices=product.variants.flatMap(v=>(v.availableAmounts||v.amounts||[]).filter(a=>a.available!==false).map(a=>Number(a.price)||0)).filter(Boolean);
+      product.minPrice=prices.length?Math.min(...prices):0;product.maxPrice=prices.length?Math.max(...prices):0;
+      product.partialRegionLoad=loaded<total;product.catalogueLoaded=!product.partialRegionLoad;product.requiresServer=false;
+      const initial=applyProductRegion(product,{gameCode:product.variants[0].code});
+      product.anyVariantAvailable=product.variants.some(v=>v.available);product.available=product.anyVariantAvailable;
+      product.description=initial?.playerFields?.length?"این محصول به اطلاعات بازیکن نیاز دارد؛ مشخصات را هنگام ثبت سفارش وارد کن.":"بسته‌های قابل سفارش این محصول آماده انتخاب هستند.";
       return product;
     }
 
@@ -4517,55 +4472,18 @@
     }
 
     function populateOrderSelectors(product){
-      const regionSelect=document.getElementById("modalRegion"),regionField=document.getElementById("modalRegionField"),choices=product.regionChoices||[];
-      if(choices.length){
-        regionField.style.display="";
-        const placeholder=choices.length>1?'<option value="" selected disabled>رجین اکانت را انتخاب کن</option>':"";
-        regionSelect.innerHTML=placeholder+choices.map(x=>'<option value="'+x.key+'" '+(choices.length===1?"selected":"")+'>'+safeText(x.label)+'</option>').join("");
-        const one=choices.length===1?choices[0]:null;selectedRegion=one?.key||"";
-        if(one)applyProductRegion(product,one);
-      }else{
-        regionField.style.display="none";regionSelect.innerHTML="";selectedRegion="";
-        applyProductRegion(product,{gameCode:product.activeVariant?.code||product.variants[0]?.code});
-      }
-      if(choices.length>1){
-        document.getElementById("modalAmount").innerHTML='<option value="" selected disabled>ابتدا رجین را انتخاب کن</option>';
-        selectedAmount="";
-      }else renderModalAmounts(product);
+      const variant=product.variants?.[0];
+      if(variant)applyProductRegion(product,{gameCode:variant.code});
+      renderModalAmounts(product);
       updateSelectedVariant(product);
     }
     function updateSelectedVariant(product){
-      const choices=product.regionChoices||[];
-      if(choices.length){
-        const choice=choices.find(x=>x.key===document.getElementById("modalRegion").value);
-        selectedRegion=choice?.key||"";if(choice)applyProductRegion(product,choice);
-      }
       selectedAmount=document.getElementById("modalAmount").value;
       const amount=product.amounts.find(x=>x.value===selectedAmount);
-      const canOrder=!!amount&&amount.available!==false&&product.available&&!product.partialRegionLoad;
-      document.getElementById("selectedVariantPrice").textContent=amount?(amount.available===false?"این بسته ناموجود است":formatToman(amount.price)+"  |  $"+Number(amount.usd||0).toFixed(6)):"—";
-      document.getElementById("modalAddToCart").disabled=!canOrder||(choices.length>1&&!selectedRegion);
-      if(amount&&amount.available===false){
-        const status=document.getElementById("modalLoadStatus");
-        status.textContent="این بسته در وریا ناموجود است؛ یک بستهٔ موجود را انتخاب کن.";
-        status.classList.add("stock-warning");status.classList.remove("stock-ok");
-      }
-    }
-    function handleModalRegionChange(){
-      if(!currentProduct)return;
-      const choice=currentProduct.regionChoices.find(x=>x.key===document.getElementById("modalRegion").value);
-      if(!choice){selectedRegion="";updateSelectedVariant(currentProduct);return;}
-      applyProductRegion(currentProduct,choice);selectedRegion=choice.key;
-      const prior=selectedAmount;renderModalAmounts(currentProduct,prior);
-      const prices=currentProduct.amounts.filter(x=>x.available!==false).map(x=>Number(x.price)||0).filter(Boolean);
-      const min=prices.length?Math.min(...prices):0,max=prices.length?Math.max(...prices):0;
-      document.getElementById("modalPrice").textContent=prices.length>1?min.toLocaleString("fa-IR")+" تا "+max.toLocaleString("fa-IR")+" تومان":prices.length?formatToman(min):"—";
-      const availableCount=countAvailableAmounts(currentProduct),totalCount=(currentProduct.amounts||[]).length;
-      const av=document.getElementById("modalAvailability");
-      av.textContent=currentProduct.partialRegionLoad?"وضعیت ناقص":totalCount===0?"بدون بسته":availableCount===0?"تمام بسته‌ها ناموجود":availableCount<totalCount?"بعضی بسته‌ها موجود":"موجود";
-      av.style.color=availableCount===0||currentProduct.partialRegionLoad?"#ff8585":"#42d99b";
-      updateStockNotice(document.getElementById("modalLoadStatus"),currentProduct,choice.label);
-      updateSelectedVariant(currentProduct);
+      const canOrder=!!amount&&amount.available===true&&product.available&&product.variants?.[0]?.detailsLoaded;
+      document.getElementById("selectedVariantPrice").textContent=amount?(amount.available!==true?"این بسته ناموجود است":formatToman(amount.price)+"  |  $"+Number(amount.usd||0).toFixed(6)):"—";
+      document.getElementById("modalAddToCart").disabled=!canOrder;
+      if(amount&&amount.available!==true){const status=document.getElementById("modalLoadStatus");status.textContent="این بسته در وریا ناموجود است؛ یک بستهٔ موجود را انتخاب کن.";status.classList.add("stock-warning");status.classList.remove("stock-ok");}
     }
 
     async function openProductModal(id){
@@ -4580,7 +4498,6 @@
       addButton.disabled=true;
       addButton.textContent="در حال آماده‌سازی…";
       document.getElementById("modalAmount").innerHTML='<option>در حال دریافت بسته‌ها…</option>';
-      document.getElementById("modalRegionField").style.display="none";
       status.textContent="در حال دریافت قیمت‌ها و اطلاعات محصول…";
       const av=document.getElementById("modalAvailability");
       av.textContent="در حال بررسی";
@@ -4593,22 +4510,18 @@
       try{
         await loadProductDetails(product);
         if(currentProduct!==product)return;
-        const needsRegion=product.regionChoices.length>1;
         const prices=product.amounts.filter(x=>x.available!==false).map(x=>Number(x.price)||0).filter(Boolean);
         const min=prices.length?Math.min(...prices):0,max=prices.length?Math.max(...prices):0;
         const availableCount=countAvailableAmounts(product),totalCount=(product.amounts||[]).length;
-        document.getElementById("modalPrice").textContent=needsRegion?"پس از انتخاب رجین":prices.length>1?min.toLocaleString("fa-IR")+" تا "+max.toLocaleString("fa-IR")+" تومان":prices.length?formatToman(min):"—";
-        av.textContent=needsRegion?"منتظر انتخاب رجین":totalCount===0?"بدون بسته":availableCount===0?"تمام بسته‌ها ناموجود":availableCount<totalCount?"بعضی بسته‌ها موجود":"موجود";
-        av.style.color=needsRegion?"#e6a23c":availableCount===0?"#ff8585":"#42d99b";
+        document.getElementById("modalPrice").textContent=prices.length>1?min.toLocaleString("fa-IR")+" تا "+max.toLocaleString("fa-IR")+" تومان":prices.length?formatToman(min):"—";
+        av.textContent=totalCount===0?"بدون بسته":availableCount===0?"تمام بسته‌ها ناموجود":availableCount<totalCount?"بعضی بسته‌ها موجود":"موجود";
+        av.style.color=availableCount===0?"#ff8585":"#42d99b";
         populateOrderSelectors(product);
-        if(needsRegion){
-          status.textContent="ابتدا رجین اکانت را انتخاب کن تا موجودی و بسته‌های همان رجین نمایش داده شود.";
-          status.classList.remove("stock-warning","stock-ok");
-        }else updateStockNotice(status,product);
+        updateStockNotice(status,product);
         renderProducts();
         const selectedAmountObj=product.amounts.find(x=>x.value===selectedAmount);
-        addButton.disabled=!!product.partialRegionLoad||!product.available||!selectedAmountObj||selectedAmountObj.available===false||(product.regionChoices.length>1&&!selectedRegion);
-        addButton.textContent=product.partialRegionLoad?"فهرست رجین‌ها ناقص است":!product.available?"تمام بسته‌ها ناموجودند":needsRegion?"ابتدا انتخاب رجین":"افزودن به سبد خرید";
+        addButton.disabled=!product.available||!selectedAmountObj||selectedAmountObj.available!==true;
+        addButton.textContent=!product.available?"تمام بسته‌ها ناموجودند":"افزودن به سبد خرید";
       }catch(error){
         if(currentProduct!==product)return;
         status.textContent=`دریافت اطلاعات ناموفق بود: ${safeText(error.message)} — برای تلاش دوباره پنجره را ببند و دوباره باز کن.`;
@@ -4674,7 +4587,6 @@
 
     document.getElementById("modalAddToCart").addEventListener("click", addToCart);
     document.getElementById("modalAmount").addEventListener("change",()=>{if(currentProduct)updateSelectedVariant(currentProduct);});
-    document.getElementById("modalRegion").addEventListener("change",handleModalRegionChange);
     document.getElementById("cartFab").addEventListener("click",openCart);
     document.getElementById("navCart").addEventListener("click",openCart);
     document.getElementById("cartClose").addEventListener("click",closeCart);
