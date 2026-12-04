@@ -2948,6 +2948,11 @@
           <div id="cryptoPaymentInfo"></div>
         </div>
         <div class="iz-pay-panel" id="bankPaymentPanel" hidden><div id="bankPaymentInfo"></div></div>
+        <div class="iz-pay-panel iz-payment-reference">
+          <label for="paymentReference">شناسه پیگیری پرداخت / TXID</label>
+          <input id="paymentReference" type="text" maxlength="180" autocomplete="off" placeholder="کد پیگیری بانکی یا هش تراکنش رمزارز را وارد کن">
+          <small>پس از واریز، شناسه مرجع بانکی یا TXID تراکنش را وارد کن. ثبت این شناسه به معنی تأیید پرداخت نیست؛ سفارش پس از بررسی مدیر تأیید می‌شود.</small>
+        </div>
         <div class="iz-legal-list">
           <label class="iz-legal-item"><input type="checkbox" id="paymentLegalAccuracy"><span>آیدی بازیکن و اطلاعات پرداخت را بررسی کرده‌ام. مسئولیت آیدی اشتباه یا انتقال رمزارز با ارز، شبکه یا آدرس اشتباه را می‌پذیرم.</span></label>
           <label class="iz-legal-item"><input type="checkbox" id="paymentLegalRefund"><span>می‌دانم پس از شارژ حساب یا انجام سفارش دیجیتال، امکان مرجوعی و بازگشت وجه وجود ندارد.</span></label>
@@ -3475,6 +3480,7 @@
     }
     function getSelectedPayment(){
       const method=document.querySelector('input[name="izPaymentMethod"]:checked')?.value||"";
+      const reference=document.getElementById("paymentReference")?.value.trim()||"";
       if(method==="crypto"){
         const c=CRYPTO_PAYMENT[document.getElementById("cryptoCurrency").value];if(!c)return null;
         const rateToman=c.currency==="USDT"?CONFIG.usdtToToman:CONFIG.trxToToman;
@@ -3482,10 +3488,10 @@
         const amountCrypto=calculateCryptoAmount(amountToman,rateToman);
         const minimumNumber=Number(String(c.minimum).match(/[0-9.]+/)?.[0]||0);
         const belowMinimum=Number(amountCrypto)<minimumNumber;
-        return {method:"crypto",method_label:"پرداخت رمزارزی",currency:c.currency,currency_label:c.label,network:c.network,address:c.address,minimum:c.minimum,confirmations:c.confirmations,eta:c.eta,only:c.only,provider:"Bit24",provider_url:"https://bit24.cash",amount_toman:amountToman,rate_toman:rateToman,amount_crypto:amountCrypto,below_minimum:belowMinimum,amount_note:belowMinimum?"مبلغ این سفارش از حداقل واریز شبکه کمتر است؛ برای این سفارش از کارت‌به‌کارت یا شبا‌به‌شبا استفاده کن.":"مقدار رمزارز بر اساس نرخ تنظیم‌شده ITEMZONE محاسبه شده است؛ نیازی به هماهنگی با ادمین برای استعلام قیمت نیست."};
+        return {method:"crypto",method_label:"پرداخت رمزارزی",reference,currency:c.currency,currency_label:c.label,network:c.network,address:c.address,minimum:c.minimum,confirmations:c.confirmations,eta:c.eta,only:c.only,provider:"Bit24",provider_url:"https://bit24.cash",amount_toman:amountToman,rate_toman:rateToman,amount_crypto:amountCrypto,below_minimum:belowMinimum,amount_note:belowMinimum?"مبلغ این سفارش از حداقل واریز شبکه کمتر است؛ برای این سفارش از کارت‌به‌کارت یا شبا‌به‌شبا استفاده کن.":"مقدار رمزارز بر اساس نرخ تنظیم‌شده ITEMZONE محاسبه شده است؛ نیازی به هماهنگی با ادمین برای استعلام قیمت نیست."};
       }
-      if(method==="card")return {method:"card",method_label:"کارت‌به‌کارت",bank:BANK_PAYMENT.bank,account_holder:BANK_PAYMENT.owner,card_number:BANK_PAYMENT.card,amount_toman:getFinalTotal()};
-      if(method==="iban")return {method:"iban",method_label:"شبا‌به‌شبا",bank:BANK_PAYMENT.bank,account_holder:BANK_PAYMENT.owner,iban:BANK_PAYMENT.iban,amount_toman:getFinalTotal()};
+      if(method==="card")return {method:"card",method_label:"کارت‌به‌کارت",reference,bank:BANK_PAYMENT.bank,account_holder:BANK_PAYMENT.owner,card_number:BANK_PAYMENT.card,amount_toman:getFinalTotal()};
+      if(method==="iban")return {method:"iban",method_label:"شبا‌به‌شبا",reference,bank:BANK_PAYMENT.bank,account_holder:BANK_PAYMENT.owner,iban:BANK_PAYMENT.iban,amount_toman:getFinalTotal()};
       return null;
     }
     function paymentTextLines(p){
@@ -3512,6 +3518,7 @@
       document.querySelectorAll('input[name="izPaymentMethod"]').forEach(x=>x.checked=false);
       document.getElementById("cryptoCurrency").value="USDT";
       ["paymentLegalAccuracy","paymentLegalRefund","paymentLegalTransfer"].forEach(id=>document.getElementById(id).checked=false);
+      document.getElementById("paymentReference").value="";
       renderPaymentInfo();
     }
 
@@ -3619,6 +3626,7 @@
       }
       const payment=getSelectedPayment();
       if(!payment){document.getElementById("checkoutNote").textContent="لطفاً روش پرداخت را انتخاب کن.";document.getElementById("paymentStep").scrollIntoView({behavior:"smooth",block:"center"});return null;}
+      if(!payment.reference||payment.reference.length<4){document.getElementById("checkoutNote").textContent="پس از پرداخت، شناسه پیگیری بانکی یا TXID تراکنش را وارد کن.";document.getElementById("paymentReference").focus();return null;}
       if(payment.method==="crypto"&&payment.below_minimum){document.getElementById("checkoutNote").textContent="مبلغ سفارش از حداقل واریز این شبکه کمتر است؛ لطفاً روش پرداخت ریالی را انتخاب کن.";document.getElementById("paymentStep").scrollIntoView({behavior:"smooth",block:"center"});return null;}
       if(!document.getElementById("paymentLegalAccuracy").checked||!document.getElementById("paymentLegalRefund").checked||!document.getElementById("paymentLegalTransfer").checked){document.getElementById("checkoutNote").textContent="برای ادامه، همه قوانین پرداخت و سفارش را تأیید کن.";document.getElementById("paymentStep").scrollIntoView({behavior:"smooth",block:"center"});return null;}
       const uid=playerFields.find(f=>f.value)?.value||"";
