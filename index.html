@@ -3960,6 +3960,7 @@
     }
     const CATALOG_CATEGORIES = [
       {key:"topup", label:"شارژ بازی", icon:"🎮"},
+      {key:"key", label:"کلید بازی", icon:"🔑"},
       {key:"coins", label:"گیم کوین", icon:"🪙"},
       {key:"giftcard", label:"گیفت کارت", icon:"🎁"},
       {key:"subscription", label:"اشتراک", icon:"⭐"},
@@ -4057,6 +4058,7 @@
       const text=String(value||"").toLowerCase().replace(/[\s_-]+/g,"");
       const aliases={
         topup:"topup",gametopup:"topup",gamecharge:"topup",charge:"topup",شارژ:"topup",شارژبازی:"topup",
+        key:"key",keys:"key",gamekey:"key",productkey:"key",کلید:"key",کلیدبازی:"key",
         coin:"coins",coins:"coins",gamecoin:"coins",gamecoins:"coins",گیمکوین:"coins",
         giftcard:"giftcard",giftcards:"giftcard",gift:"giftcard",voucher:"giftcard",گیفتکارت:"giftcard",
         subscription:"subscription",subscriptions:"subscription",membership:"subscription",اشتراک:"subscription",
@@ -4286,6 +4288,7 @@
       ]);
       const catalogue=listFromPayload(catPayload,["catalogue","products","items"]);
       const fields=normalizeFields(fieldPayload.fields??fieldPayload.data?.fields??fieldPayload.data);
+      const notes=String(fieldPayload.notes??fieldPayload.data?.notes??"").trim();
       const servers=normalizeServers(serverPayload.servers??serverPayload.data?.servers??serverPayload.data);
       const amounts=catalogue.map(item=>{
         const usd=Number(item.sale_price_usd??item.sale_price);if(!Number.isFinite(usd)||usd<=0)return null;
@@ -4298,6 +4301,7 @@
       variant.amounts=amounts;
       variant.availableAmounts=amounts.filter(x=>x.available);
       variant.playerFields=servers.length?fields.filter(f=>!/^(server_?id|server|region_?id|region)$/i.test(String(f.key||""))):fields;
+      variant.notes=notes;
       variant.serverOptions=servers;
       variant.available=variant.availableAmounts.length>0;variant.catalogueTotal=amounts.length;variant.detailsLoaded=true;
       return variant;
@@ -4321,7 +4325,8 @@
       product.partialRegionLoad=loaded<total;product.catalogueLoaded=!product.partialRegionLoad;product.requiresServer=false;
       const initial=applyProductRegion(product,{gameCode:product.variants[0].code});
       product.anyVariantAvailable=product.variants.some(v=>v.available);product.available=product.anyVariantAvailable;
-      product.description=initial?.playerFields?.length?"این محصول به اطلاعات بازیکن نیاز دارد؛ مشخصات را هنگام ثبت سفارش وارد کن.":"بسته‌های قابل سفارش این محصول آماده انتخاب هستند.";
+      product.waryaNotes=initial?.notes||"";
+      product.description=product.waryaNotes || (initial?.playerFields?.length?"این محصول به اطلاعات بازیکن نیاز دارد؛ مشخصات را هنگام ثبت سفارش وارد کن.":"بسته‌های قابل سفارش این محصول آماده انتخاب هستند.");
       return product;
     }
 
