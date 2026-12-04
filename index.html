@@ -3010,6 +3010,15 @@
   ========================================== -->
 
   <script>
+    // Fail-safe: keep the storefront from being hidden forever if the main bundle has a syntax error.
+    window.setTimeout(() => {
+      const loader = document.getElementById("izLoader");
+      if (loader) loader.classList.add("hide");
+      document.body.classList.remove("iz-loading");
+    }, 6500);
+  </script>
+
+  <script>
 
     /* =========================================
        1. EASY CONFIGURATION
