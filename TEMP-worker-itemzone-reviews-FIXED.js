@@ -1726,7 +1726,7 @@ export default {
       if (path === "/api/reviews/verify" && request.method === "POST") return await verifyReviewOrder(request, env);
       if (path === "/api/reviews" && request.method === "POST") return await submitReview(request, env);
       if (path === "/api/admin/reviews" && request.method === "GET") return await adminReviews(request, url, env);
-      const reviewMatch = path.match(/^\\/api\\/admin\\/reviews\\/(\\d+)$/);
+      const reviewMatch = path.match(/^\/api\/admin\/reviews\/(\d+)$/);
       if (reviewMatch && request.method === "PATCH") return await updateAdminReview(request, reviewMatch[1], env);
 
       if (path === "/api/orders" && request.method === "POST") {
